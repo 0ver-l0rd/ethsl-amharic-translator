@@ -36,7 +36,6 @@ import asyncio
 import base64
 import json
 import os
-import shutil
 import struct
 import sys
 import threading
@@ -89,9 +88,8 @@ def model_path() -> Path:
         # access to the repo give the same 401 error.
         print(f"Downloading the model from {os.environ['MODEL_REPO']}; HF_TOKEN "
               + (f"is set ({len(token)} characters, starts {token[:3]})" if token else "is NOT set"), flush=True)
-        got = hf_hub_download(os.environ["MODEL_REPO"], "best_model.h5", token=token)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(got, path)
+        # Use the file where it was downloaded: the app folder isn't writable in the Space.
+        return Path(hf_hub_download(os.environ["MODEL_REPO"], "best_model.h5", token=token))
     return path
 
 

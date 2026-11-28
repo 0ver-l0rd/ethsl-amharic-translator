@@ -1,0 +1,11 @@
+# The recognition server only (server/main.py). No MediaPipe, OpenCV or Gradio:
+# the browser does the tracking.
+tensorflow-cpu==2.17.0
+keras==3.5.0
+h5py==3.11.0
+numpy==1.26.4
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+gTTS==2.5.3
+pyjwt[crypto]==2.10.1
+huggingface_hub==0.27.1

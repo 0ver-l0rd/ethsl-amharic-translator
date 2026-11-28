@@ -281,6 +281,11 @@ cd module2_finetune
 python finetune.py --config config.yaml --pretrained ../models/refined/best_model.h5
 ```
 
+### Hosted site (in progress)
+The translator can also run online: `web/` is the website (Next.js; sign-in with Google through Supabase; MediaPipe
+runs in the visitor's browser), and `server/` is the recognition server (FastAPI over a WebSocket, on a Hugging Face
+Space; it receives only body-point numbers, never video). See `DEPLOY.md`.
+
 ### 6. Run the real-time app
 ```bash
 python app/realtime_app.py --model models/finetuned/best_model.h5   # desktop window

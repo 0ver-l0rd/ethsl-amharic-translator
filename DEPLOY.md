@@ -43,6 +43,11 @@ After retraining, publish the new model with:
    - **Redirect URLs:** add `https://ethsl.vercel.app/auth/callback` and, for local testing, `http://localhost:3000/auth/callback`.
 4. Go to Project Settings > API Keys and copy the **Project URL** and the **publishable** key (`sb_publishable_…`) for Vercel. Older projects show an **anon public** key instead.
 5. In the Hugging Face Space, add the variable `SUPABASE_URL` = the Project URL. The server uses it to check sign-in tokens.
+6. Admin accounts: in SQL Editor > New query, run `supabase/migrations/0001_roles.sql`. Then, for each team member who has signed in once, run the `insert` shown at the top of that file with their email. Admins see an **Admin** badge. Nobody can make themselves an admin from the website.
+
+If sign-in fails with "Unable to exchange external code", the Client secret in Supabase doesn't match the Google client. In the Google client, use **Add secret**, then paste the new secret into Supabase.
+
+In the Hugging Face Space, `HF_TOKEN` must be a **secret**, not a variable, because variables are public. Use a classic **Read** token: a fine-grained one may not see a private repository created after the token was made.
 
 ## 4. Vercel: the website
 

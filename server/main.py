@@ -84,7 +84,12 @@ def model_path() -> Path:
     path = Path(os.environ.get("MODEL_PATH", ROOT / "models" / "finetuned" / "best_model.h5"))
     if not path.exists() and os.environ.get("MODEL_REPO"):
         from huggingface_hub import hf_hub_download
-        got = hf_hub_download(os.environ["MODEL_REPO"], "best_model.h5", token=os.environ.get("HF_TOKEN"))
+        token = os.environ.get("HF_TOKEN", "").strip() or None
+        # Say whether a token is there (never the token itself): a missing one and one without
+        # access to the repo give the same 401 error.
+        print(f"Downloading the model from {os.environ['MODEL_REPO']}; HF_TOKEN "
+              + (f"is set ({len(token)} characters, starts {token[:3]})" if token else "is NOT set"), flush=True)
+        got = hf_hub_download(os.environ["MODEL_REPO"], "best_model.h5", token=token)
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(got, path)
     return path

@@ -12,7 +12,7 @@ const NAV = [
 ];
 
 export function Header() {
-  const { user, signIn, signOut, loading } = useAuth();
+  const { user, role, signIn, signOut, loading } = useAuth();
   const path = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -34,6 +34,9 @@ export function Header() {
           <div className="ml-3">
             {loading ? null : user ? (
               <div className="flex items-center gap-3">
+                {role === "admin" && (
+                  <span className="rounded-full bg-gold/20 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-ink">Admin</span>
+                )}
                 {user.avatar ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={user.avatar} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />
@@ -62,6 +65,9 @@ export function Header() {
               {n.label}
             </Link>
           ))}
+          {user && role === "admin" && (
+            <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">Signed in as admin</p>
+          )}
           {user ? (
             <button onClick={signOut} className="btn-quiet mt-2 w-full">Sign out</button>
           ) : (

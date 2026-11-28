@@ -6,11 +6,14 @@ import { AUTH_DISABLED } from "@/lib/config";
 import { supabase } from "@/lib/supabase";
 
 type User = { id: string; name: string; email: string | null; avatar: string | null };
+export type Role = "admin" | "user";
 
 type Auth = {
   user: User | null;
   token: string | null;
   loading: boolean;
+  /** "admin" for the team (the user_roles table in Supabase), "user" for everyone else. */
+  role: Role;
   signIn: (next?: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -33,6 +36,7 @@ function toUser(s: Session | null): User | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!AUTH_DISABLED);
+  const [role, setRole] = useState<Role>("user");
 
   useEffect(() => {
     const sb = supabase();
@@ -45,10 +49,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // The role is only for showing or hiding team pages; the server checks it again for anything that matters.
+  const userId = session?.user.id;
+  useEffect(() => {
+    const sb = supabase();
+    if (!sb || !userId) {
+      setRole("user");
+      return;
+    }
+    sb.from("user_roles").select("role").eq("user_id", userId).maybeSingle()
+      .then(({ data }) => setRole(data?.role === "admin" ? "admin" : "user"));
+  }, [userId]);
+
   const value: Auth = {
     user: AUTH_DISABLED ? DEV_USER : toUser(session),
     token: AUTH_DISABLED ? null : session?.access_token ?? null,
     loading,
+    role: AUTH_DISABLED ? "admin" : role,
     signIn: async (next = "/translate") => {
       const sb = supabase();
       if (!sb) {

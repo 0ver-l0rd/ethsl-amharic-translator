@@ -13,7 +13,7 @@ model in a PRIVATE model repository that only the Space can read.
      (variable, e.g. https://ethsl.vercel.app).
 
 --model-only uploads just a new best_model.h5 (after retraining) and restarts
-the Space; --dry-run builds the folder in build/space/ without uploading.
+the Space (scripts/publish_model.py does the same and takes a --note); --dry-run builds the folder in build/space/ without uploading.
 The Gonfa et al. data and the AAU clips are never uploaded: only the trained model, privately.
 """
 
@@ -76,11 +76,8 @@ def main():
     api = HfApi()
     print(f"Logged in as {api.whoami()['name']}")
 
-    api.create_repo(args.model_repo, repo_type="model", private=True, exist_ok=True)
-    if api.model_info(args.model_repo).private is not True:
-        sys.exit(f"{args.model_repo} is not private: refusing to upload the model there.")
-    api.upload_file(path_or_fileobj=args.model, path_in_repo="best_model.h5", repo_id=args.model_repo,
-                    commit_message="Live model")
+    from publish_model import publish            # model + model_info.json, private repo only
+    publish(api, args.model_repo, Path(args.model))
     print(f"Model uploaded to the private repo {args.model_repo}")
 
     if not args.model_only:

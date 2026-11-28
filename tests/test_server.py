@@ -132,3 +132,22 @@ def test_supabase_tokens(monkeypatch):
     monkeypatch.delenv("SUPABASE_JWT_SECRET")
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     assert auth.verify_token(good) is None          # nothing to check it with: refused
+
+
+def test_health_counts_sessions_and_spoken_signs(client):
+    before = client.get("/health").json()
+    assert before["sessions"] == 0 and before["signs"] == 0 and before["started"]
+    with client.websocket_connect("/ws/translate") as ws:
+        said = [m for m in replay(ws, frames([(1.0, 2.2)])) if m["type"] == "say"]
+    after = client.get("/health").json()
+    assert after["sessions"] == 1 and after["signs"] == len(said) >= 1
+
+
+def test_model_info_reads_the_published_file_and_fingerprints_the_model(tmp_path):
+    from server.main import model_info
+    model = tmp_path / "best_model.h5"
+    model.write_bytes(b"weights")
+    assert len(model_info(model)["sha256"]) == 64                    # no model_info.json yet: still works
+    (tmp_path / "model_info.json").write_text(json.dumps({"published": "2026-11-28T10:00:00+00:00", "note": "x"}))
+    info = model_info(model)
+    assert info["note"] == "x" and info["published"].startswith("2026-11-28")

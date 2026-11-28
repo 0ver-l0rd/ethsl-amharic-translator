@@ -212,6 +212,24 @@ def reject(upload_id: str, root: Path = CONTRIB_DIR) -> Upload:
     return upload
 
 
+def withdraw(upload_id: str, root: Path = CONTRIB_DIR, landmarks_dir: Path = LANDMARKS_DIR) -> Upload:
+    """
+    The contributor deleted the video on the website: delete every copy here, the
+    clips waiting for review and the ones already added to the training data (with
+    their landmarks). The next retraining no longer uses them.
+    """
+    upload = load(upload_id, root)
+    for p in upload.clip_paths(root):
+        p.unlink(missing_ok=True)
+    for name in upload.kept_clips:
+        clip = landmarks_dir / upload.label / name
+        clip.unlink(missing_ok=True)
+        clip.with_name(clip.stem + "_kp.npy").unlink(missing_ok=True)
+    upload.status, upload.kept_clips = "withdrawn", []
+    _save(upload, root)
+    return upload
+
+
 def _extract_landmarks(clips: List[Path]) -> None:
     from extract_landmarks import extract_clip
     from src.landmark_extractor import LandmarkExtractor

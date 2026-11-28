@@ -6,8 +6,12 @@ import { useState } from "react";
 import { LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 
-const NAV = [
+// "signed": shown only when signed in; "admin": only to admins.
+const NAV: { href: string; label: string; show?: "signed" | "admin" }[] = [
   { href: "/translate", label: "Translate" },
+  { href: "/contribute", label: "Add a video" },
+  { href: "/uploads", label: "My uploads", show: "signed" },
+  { href: "/admin", label: "Admin", show: "admin" },
   { href: "/privacy", label: "Privacy" },
 ];
 
@@ -15,6 +19,7 @@ export function Header() {
   const { user, role, signIn, signOut, loading } = useAuth();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const nav = NAV.filter((n) => !n.show || (n.show === "signed" ? Boolean(user) : role === "admin"));
 
   return (
     <header className="sticky top-0 z-30 border-b border-paper-line bg-paper/90 backdrop-blur">
@@ -25,7 +30,7 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link key={n.href} href={n.href}
               className={`rounded-lg px-3 py-2 text-sm font-medium ${path === n.href ? "bg-paper-deep text-ink" : "text-ink-soft hover:text-ink"}`}>
               {n.label}
@@ -60,7 +65,7 @@ export function Header() {
 
       {open && (
         <div className="border-t border-paper-line bg-paper px-4 pb-4 md:hidden">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-3 font-medium">
               {n.label}
             </Link>

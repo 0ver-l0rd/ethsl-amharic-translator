@@ -8,8 +8,17 @@ export async function GET(request: NextRequest) {
   const code = url.searchParams.get("code");
   const next = url.searchParams.get("next") || "/translate";
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/translate";
+  const failed = (reason: string) => {
+    const to = new URL(safeNext, url.origin);
+    to.searchParams.set("signin_error", reason.slice(0, 200));
+    return NextResponse.redirect(to);
+  };
+  // Google or Supabase can send an error instead of a code (wrong client secret, cancelled, ...).
+  const sentError = url.searchParams.get("error_description") || url.searchParams.get("error");
+  if (sentError) return failed(sentError);
+  if (!code) return failed("No sign-in code came back.");
   const response = NextResponse.redirect(new URL(safeNext, url.origin));
-  if (code && SUPABASE_URL && SUPABASE_ANON_KEY) {
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
     const sb = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       cookies: {
         getAll: () => request.cookies.getAll(),
@@ -17,7 +26,7 @@ export async function GET(request: NextRequest) {
       },
     });
     const { error } = await sb.auth.exchangeCodeForSession(code);
-    if (error) return NextResponse.redirect(new URL("/?signin=failed", url.origin));
+    if (error) return failed(error.message);
   }
   return response;
 }

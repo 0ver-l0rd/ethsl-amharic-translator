@@ -11,7 +11,7 @@ Keys go only into each service's settings, never into the code or this public re
 
 ## 1. Hugging Face: the recognition server
 
-1. Create an account at huggingface.co and make a token with **write** access (Settings > Access Tokens).
+1. Create an account at huggingface.co and make a token with **write** access (Settings > Access Tokens). Docker Spaces need a **PRO** subscription (huggingface.co/pro); a free account can create the private model repository but not the Space.
 2. On this Mac: `.venv/bin/huggingface-cli login` and paste the token.
 3. Run:
    ```
@@ -41,7 +41,7 @@ After retraining, publish the new model with:
 3. Go to Authentication > URL Configuration:
    - **Site URL:** the Vercel address from step 4 (e.g. `https://ethsl.vercel.app`).
    - **Redirect URLs:** add `https://ethsl.vercel.app/auth/callback` and, for local testing, `http://localhost:3000/auth/callback`.
-4. Go to Project Settings > API and copy the **Project URL** and the **anon public** key for Vercel.
+4. Go to Project Settings > API Keys and copy the **Project URL** and the **publishable** key (`sb_publishable_…`) for Vercel. Older projects show an **anon public** key instead.
 5. In the Hugging Face Space, add the variable `SUPABASE_URL` = the Project URL. The server uses it to check sign-in tokens.
 
 ## 4. Vercel: the website
@@ -50,7 +50,7 @@ After retraining, publish the new model with:
 2. Set these environment variables:
    - `NEXT_PUBLIC_RECOGNITION_URL` = `https://<user>-ethsl-recognition.hf.space`
    - `NEXT_PUBLIC_SUPABASE_URL` = the Supabase Project URL
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the anon public key
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the publishable key (or `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the anon key, in older projects)
    - Do **not** set `NEXT_PUBLIC_AUTH_DISABLED`.
 3. Deploy, and note the address (e.g. `https://ethsl.vercel.app`).
 4. Back in the Hugging Face Space, add the variable `ALLOWED_ORIGINS` = that address, so only the website can connect.

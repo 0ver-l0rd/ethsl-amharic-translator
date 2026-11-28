@@ -69,6 +69,7 @@ export function Translator({ token }: { token: string | null }) {
         clearTimeout(wakeTimer);
         if (!running) return;
         if (e.code === 4401) { setPhase("signed-out"); return; }
+        if (e.code === 4403) { setPhase("offline"); return; } // this website isn't allowed: retrying won't help
         setPhase("offline");
         retry = Math.min(retry + 1, 6);
         setTimeout(connect, 1000 * 2 ** retry);

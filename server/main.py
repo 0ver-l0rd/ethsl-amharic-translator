@@ -168,6 +168,9 @@ def create_app(engine=None, tts=None) -> FastAPI:
 
     @api.websocket("/ws/translate")
     async def translate(ws: WebSocket):
+        # Accept first, then close with a reason code: closing before accepting becomes a bare
+        # HTTP 403, and the browser then only sees code 1006 and can't tell the visitor to sign in.
+        await ws.accept()
         if origins and ws.headers.get("origin") not in origins:
             await ws.close(code=4403)
             return
@@ -175,7 +178,6 @@ def create_app(engine=None, tts=None) -> FastAPI:
         if user is None:
             await ws.close(code=4401)
             return
-        await ws.accept()
         engine = await asyncio.to_thread(get_engine)
         session = LiveSession(engine, sequence_length=30, phrases=phrases)
         last = None

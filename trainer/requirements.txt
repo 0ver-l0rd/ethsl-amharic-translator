@@ -1,0 +1,16 @@
+# The trainer Space (trainer/main.py): retrains the model on Hugging Face hardware.
+tensorflow-cpu==2.17.0
+keras==3.5.0
+h5py==3.11.0
+numpy==1.26.4
+scipy==1.14.0
+scikit-learn==1.5.2
+matplotlib==3.9.2
+tqdm==4.66.5
+PyYAML==6.0.2
+mediapipe==0.10.14
+requests==2.32.3
+cloudinary==1.46.3
+huggingface_hub==0.27.1
+fastapi==0.115.6
+uvicorn==0.34.0

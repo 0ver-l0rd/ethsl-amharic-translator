@@ -69,3 +69,20 @@ def test_refuses_a_public_repository(live):
     with pytest.raises(SystemExit):
         pm.publish(hf, "team/model", live / "best_model.h5", results_dir=live)
     assert hf.commits == []
+
+
+def test_training_data_push_refuses_a_public_repository_and_never_sends_emails(tmp_path):
+    import training_data as td
+    from huggingface_hub.utils import filter_repo_objects
+
+    class PublicHF(FakeHF):
+        def dataset_info(self, repo):
+            return type("Info", (), {"private": False})()
+    with pytest.raises(SystemExit):
+        td.push(PublicHF(), "team/data", tmp_path)
+    files = ["data/landmarks/selam/s01_seq_001_kp.npy", "data/landmarks/selam/s01_seq_001.mp4",
+             "data/contributions/team_emails.json", "data/contributions/signers.json",
+             "data/contributions/uploads/u/rep_01.mp4", "data/contributions/uploads/u/upload.json"]
+    assert list(filter_repo_objects(files, allow_patterns=td.PATTERNS, ignore_patterns=td.IGNORE)) == [
+        "data/landmarks/selam/s01_seq_001_kp.npy", "data/contributions/signers.json",
+        "data/contributions/uploads/u/upload.json"]

@@ -143,7 +143,8 @@ def run(out_dir: Path = CANDIDATE_DIR, seeds=SEEDS) -> Iterator[str]:
     members = [out_dir / f"seed_{seed}" for seed in seeds]
     cmds = {f"seed {seed}": [py, "finetune.py", "--config", str(_write_config(m, seed)), "--arch", "lstm"]
             for seed, m in zip(seeds, members)}
-    threads = max(1, (os.cpu_count() or 4) // len(seeds))
+    # ETHSL_TRAIN_THREADS: per model; set it where os.cpu_count() overstates the CPUs (containers)
+    threads = int(os.environ.get("ETHSL_TRAIN_THREADS") or max(1, (os.cpu_count() or 4) // len(seeds)))
     yield from _stream_parallel(cmds, ROOT / "module2_finetune", threads)
     yield ">>> Combining them into one model"
     yield from _stream([py, "scripts/combine_models.py", "--out", str(out_dir), *map(str, members)], ROOT)

@@ -98,6 +98,21 @@ If Vercel can't link the GitHub repository (only the repository's owner can inst
 5. In the local app (`python app/web`), open the Review tab, untick bad repetitions, approve, then retrain.
 6. Publish the new model with `python scripts/publish_model.py --note "what changed"`. It uploads the model and its info (date, score on the held-out signer, your note) to the private repository, then restarts the server. The Admin page's Model tab shows the result.
 
+## 7. Training on Hugging Face (no laptop needed)
+
+The trainer Space runs on the CPU hardware that PRO includes. A training run takes a few hours there, against about 30 minutes on the laptop. Translation isn't slowed, because it is a separate Space. The Gonfa authors agreed to their data being kept in a private repository for this.
+
+1. Push the training data once to a **private** dataset repository: `python scripts/training_data.py push --repo <user>/ethsl-training-data`.
+   - It sends only the body-point files, the vocabulary, the pretrained model and the contribution records: no videos, and never `team_emails.json`.
+2. Deploy the trainer: `python scripts/deploy_trainer.py`. It needs these in `.env`:
+   - `ETHSL_TRAINER_SPACE`, `ETHSL_DATA_REPO`, `ETHSL_SPACE`, `ETHSL_MODEL_REPO`, `SUPABASE_URL`, `CLOUDINARY_CLOUD_NAME`.
+3. In the trainer Space's Settings > Variables and secrets, add these under **Secrets** (not Variables):
+   - `SUPABASE_SECRET_KEY`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`;
+   - `HF_TOKEN`: a classic **Write** token, because it writes to the data and model repositories and restarts the recognition Space;
+   - optionally `TEAM_EMAILS`, as JSON, e.g. `{"someone@example.com": "estifanos"}`.
+4. In Vercel, add `TRAINER_URL` = `https://<user>-ethsl-trainer.hf.space`. The website visits it to wake the trainer when an admin clicks **Train a new model**.
+5. After a cloud training, run `python scripts/training_data.py pull` before training on the laptop, so the laptop has the new clips too.
+
 ## Running it on a laptop
 
 ```

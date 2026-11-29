@@ -286,7 +286,7 @@ function Model() {
 }
 
 const RUN_TEXT: Record<TrainingRun["status"], [string, string]> = {
-  queued: ["Waiting for the team laptop", "bg-gold-tint text-ink"],
+  queued: ["Waiting for the trainer", "bg-gold-tint text-ink"],
   running: ["Training", "bg-brand-tint text-brand-dark"],
   published: ["New model is live", "bg-brand text-paper"],
   kept_old: ["Kept the old model", "bg-paper-deep text-ink"],
@@ -340,7 +340,7 @@ function Training() {
           </p>
           <p className="flex items-center gap-2 text-sm text-ink-quiet">
             <span className={`h-2.5 w-2.5 rounded-full ${online ? "bg-brand" : "bg-ink-quiet/40"}`} />
-            Team laptop: {online ? "on and ready" : data?.workerLastSeen ? `last seen ${time(data.workerLastSeen)}` : "never connected"}
+            Trainer: {online ? "on and ready" : data?.workerLastSeen ? `last seen ${time(data.workerLastSeen)} (it wakes up when you click Train)` : "never connected"}
           </p>
         </div>
         <button onClick={queue} disabled={busy || !data || active} className="btn-primary">
@@ -348,10 +348,10 @@ function Training() {
         </button>
       </div>
       <p className="text-sm text-ink-quiet">
-        Training runs on the team laptop, because it uses data that must not be uploaded. Keep{" "}
-        <code>python scripts/train_worker.py</code> running there. It brings in the approved videos, keeps their clean
-        repetitions, trains five models (about 30 minutes), and puts the new model live only if it recognises the
-        held-out team member at least as well as the current one.
+        Training runs on the team&apos;s trainer on Hugging Face (or on the team laptop with{" "}
+        <code>python scripts/train_worker.py</code>). It brings in the approved videos, keeps their clean repetitions,
+        trains five models (a few hours on Hugging Face, about 30 minutes on the laptop), and puts the new model live
+        only if it recognises the held-out team member at least as well as the current one.
       </p>
       {data?.runs.length === 0 && <div className="card p-6 text-ink-soft">No training runs yet.</div>}
       <div className="flex flex-col gap-3">

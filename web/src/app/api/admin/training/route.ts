@@ -36,5 +36,8 @@ export async function POST(req: Request) {
     if (error.code === "23505") return fail("A training run is already waiting or running.", 409);
     return fail("Could not queue the training run.", 500);
   }
+  // Wake the trainer Space if it is asleep (visiting its page does that); it then picks the run up.
+  const trainer = process.env.TRAINER_URL;
+  if (trainer) await fetch(trainer, { signal: AbortSignal.timeout(5000) }).catch(() => {});
   return json({ run: data }, 201);
 }

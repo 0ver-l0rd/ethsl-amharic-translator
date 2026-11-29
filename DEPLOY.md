@@ -45,6 +45,7 @@ After retraining, publish the new model with:
 5. In the Hugging Face Space, add the variable `SUPABASE_URL` = the Project URL. The server uses it to check sign-in tokens.
 6. Admin accounts: in SQL Editor > New query, run `supabase/migrations/0001_roles.sql`. Then, for each team member who has signed in once, run the `insert` shown at the top of that file with their email. Admins see an **Admin** badge. Nobody can make themselves an admin from the website.
 7. Uploads: run `supabase/migrations/0002_uploads.sql` the same way. It adds the uploads and profiles tables, their rules and "Delete my account".
+8. Run `supabase/migrations/0003_admin_roles.sql`. After that, admins can make other people admins (or remove them) on the Admin page's Users tab. Only the very first admin needs the SQL `insert` from step 6. Nobody can remove their own admin role, so there is always at least one admin.
 
 If sign-in fails with "Unable to exchange external code", the Client secret in Supabase doesn't match the Google client. In the Google client, use **Add secret**, then paste the new secret into Supabase.
 

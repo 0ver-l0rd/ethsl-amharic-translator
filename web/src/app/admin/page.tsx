@@ -42,10 +42,11 @@ function usePeople() {
   const { token } = useAuth();
   const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const reload = useCallback(() => {
     api<{ users: Person[] }>("/api/admin/users", token).then((d) => setPeople(d.users)).catch((e) => setError(e.message));
   }, [token]);
-  return { people, error };
+  useEffect(reload, [reload]);
+  return { people, error, reload };
 }
 
 function Review() {
@@ -147,18 +148,41 @@ function Review() {
 }
 
 function Users() {
-  const { people, error } = usePeople();
+  const { token } = useAuth();
+  const { people, error, reload } = usePeople();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
+
+  async function setAdmin(p: Person, admin: boolean) {
+    const who = p.name || p.email || "this person";
+    const question = admin
+      ? `Make ${who} an admin? They will be able to review every video, see all users and change who is an admin.`
+      : `Remove ${who}'s admin role? They keep their account and videos.`;
+    if (!window.confirm(question)) return;
+    setBusy(p.id);
+    setRoleError(null);
+    try {
+      await api(`/api/admin/users/${p.id}`, token, { method: "PATCH", body: JSON.stringify({ admin }) });
+      reload();
+    } catch (e) {
+      setRoleError(e instanceof Error ? e.message : "Could not change the role.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      {roleError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{roleError}</p>}
       {!people && !error && <p className="text-ink-soft">Loading…</p>}
       {people && (
         <>
           <p className="text-ink-soft">{people.length} {people.length === 1 ? "person has" : "people have"} signed in.</p>
           <div className="card overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="border-b border-paper-line text-ink-quiet">
-                <tr><th className="p-3">Person</th><th className="p-3">Joined</th><th className="p-3">Waiting</th><th className="p-3">Approved</th><th className="p-3">Rejected</th></tr>
+                <tr><th className="p-3">Person</th><th className="p-3">Joined</th><th className="p-3">Waiting</th><th className="p-3">Approved</th><th className="p-3">Rejected</th><th className="p-3">Role</th></tr>
               </thead>
               <tbody>
                 {people.map((p) => (
@@ -180,14 +204,29 @@ function Users() {
                     <td className="p-3">{p.uploads.pending}</td>
                     <td className="p-3">{p.uploads.approved}</td>
                     <td className="p-3">{p.uploads.rejected}</td>
+                    <td className="p-3">
+                      {p.isYou ? (
+                        <span className="text-ink-quiet">{p.isAdmin ? "Admin (you)" : "—"}</span>
+                      ) : p.isAdmin ? (
+                        <button disabled={busy === p.id} onClick={() => setAdmin(p, false)}
+                          className="whitespace-nowrap rounded-lg border border-paper-line px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          Remove admin
+                        </button>
+                      ) : (
+                        <button disabled={busy === p.id} onClick={() => setAdmin(p, true)}
+                          className="whitespace-nowrap rounded-lg border border-brand px-3 py-1.5 text-xs font-semibold text-brand-dark hover:bg-brand-tint disabled:opacity-50">
+                          Make admin
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <p className="text-sm text-ink-quiet">
-            To make someone an admin, they sign in once; then run the <code>insert</code> line from
-            <code> supabase/migrations/0001_roles.sql</code> with their email in Supabase&apos;s SQL Editor.
+            Someone appears here after they sign in once. Admins can review every video, see all users and change who
+            is an admin. You can&apos;t remove your own admin role; another admin has to.
           </p>
         </>
       )}

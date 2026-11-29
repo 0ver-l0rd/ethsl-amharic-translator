@@ -67,9 +67,10 @@ def run(env, remote, **kw):
 def test_approved_videos_are_split_for_review_and_marked_synced(env):
     remote = FakeSupabase([row("a"), row("b", status="pending")])
     counts, downloads = run(env, remote)
-    assert counts == {"added": 1, "skipped": 0, "withdrawn": 0}
+    assert {k: counts[k] for k in ("added", "skipped", "withdrawn")} == {"added": 1, "skipped": 0, "withdrawn": 0}
     assert downloads == [f"ethsl/uploads/{USER}/a"] and remote.synced == ["a"]
     [upload] = c.list_uploads("pending", env["root"])
+    assert counts["uploads"] == [upload.id]
     assert upload.label == "misgana" and len(upload.reps) == 3
     assert upload.signer.startswith("c")                      # anonymous contributor ID, not s01-s04
     # A second run finds nothing new

@@ -114,13 +114,16 @@ def team_names(root: Path) -> Dict[str, str]:
 def sync(remote, download: Callable[[str, Path], Path], root: Path = contrib.CONTRIB_DIR,
          vocab_path: Path = contrib.VOCAB_PATH, split: Callable = contrib.split_upload,
          withdraw: Callable = contrib.withdraw, dry_run: bool = False, log=print) -> dict:
-    """One sync pass; returns counts. `remote`, `download`, `split` and `withdraw` are replaceable in tests."""
+    """
+    One sync pass. Returns counts ("added", "skipped", "withdrawn") and "uploads", the local
+    upload IDs it created. `remote`, `download`, `split` and `withdraw` are replaceable in tests.
+    """
     root.mkdir(parents=True, exist_ok=True)
     sync_path = root / SYNC_FILE
     synced: Dict[str, str] = json.loads(sync_path.read_text(encoding="utf-8")) if sync_path.exists() else {}
     team = team_names(root)
     labels = set(Vocabulary(str(vocab_path)).labels)
-    counts = {"added": 0, "skipped": 0, "withdrawn": 0}
+    counts = {"added": 0, "skipped": 0, "withdrawn": 0, "uploads": []}
 
     def save():
         if not dry_run:
@@ -169,6 +172,7 @@ def sync(remote, download: Callable[[str, Path], Path], root: Path = contrib.CON
                            contributor, root=root, team=is_team)
         log(f"  {len(upload.reps)} repetitions found (local upload {upload.id}, signer {upload.signer})")
         synced[row["id"]] = upload.id
+        counts["uploads"].append(upload.id)
         save()
         remote.mark_synced(row["id"])
         counts["added"] += 1

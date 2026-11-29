@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, RotateCcw, X } from "lucide-react";
+import { Check, Cpu, RotateCcw, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { SignInGate, StatusBadge } from "@/components/SignInGate";
 import { api, formatDate, formatDuration, type Upload, type UploadStatus } from "@/lib/api";
 import { RECOGNITION_URL } from "@/lib/config";
+import type { TrainingRun } from "@/app/api/admin/training/route";
 
-type Tab = "uploads" | "users" | "model";
+type Tab = "uploads" | "users" | "training" | "model";
 type Person = {
   id: string; name: string | null; email: string | null; avatar_url: string | null; created_at: string;
   uploads: Record<UploadStatus, number>; isAdmin: boolean; isYou: boolean;
@@ -23,7 +24,7 @@ export default function AdminPage() {
       </div>
       <SignInGate admin reason="Sign in with a team account.">
         <div className="flex gap-1 rounded-xl bg-paper-deep p-1 self-start" role="tablist">
-          {(["uploads", "users", "model"] as Tab[]).map((t) => (
+          {(["uploads", "users", "training", "model"] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
               className={`rounded-lg px-4 py-2 text-sm font-semibold capitalize ${tab === t ? "bg-paper-card text-ink shadow-sm" : "text-ink-soft"}`}>
               {t}
@@ -32,6 +33,7 @@ export default function AdminPage() {
         </div>
         {tab === "uploads" && <Review />}
         {tab === "users" && <Users />}
+        {tab === "training" && <Training />}
         {tab === "model" && <Model />}
       </SignInGate>
     </section>
@@ -96,8 +98,7 @@ function Review() {
         ))}
       </div>
       <p className="text-sm text-ink-quiet">
-        Approved videos reach training when a team member runs <code>python scripts/sync_contributions.py</code>, then
-        picks the good repetitions in the local app&apos;s Review tab.
+        Approved videos are used the next time someone clicks <strong>Train a new model</strong> on the Training tab.
       </p>
       {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {!uploads && !error && <p className="text-ink-soft">Loading…</p>}
@@ -280,6 +281,103 @@ function Model() {
         After retraining on a team laptop, publish the new model with <code>python scripts/publish_model.py</code>. The
         server restarts and loads it within a few minutes.
       </p>
+    </div>
+  );
+}
+
+const RUN_TEXT: Record<TrainingRun["status"], [string, string]> = {
+  queued: ["Waiting for the team laptop", "bg-gold-tint text-ink"],
+  running: ["Training", "bg-brand-tint text-brand-dark"],
+  published: ["New model is live", "bg-brand text-paper"],
+  kept_old: ["Kept the old model", "bg-paper-deep text-ink"],
+  nothing_new: ["Nothing new to train on", "bg-paper-deep text-ink"],
+  failed: ["Failed", "bg-red-50 text-red-800"],
+  cancelled: ["Cancelled", "bg-paper-deep text-ink-quiet"],
+};
+
+function Training() {
+  const { token } = useAuth();
+  const [data, setData] = useState<{ runs: TrainingRun[]; workerLastSeen: string | null; waiting: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    api<{ runs: TrainingRun[]; workerLastSeen: string | null; waiting: number }>("/api/admin/training", token)
+      .then((d) => { setData(d); setError(null); }).catch((e) => setError(e.message));
+  }, [token]);
+  useEffect(load, [load]);
+  const active = data?.runs.some((r) => r.status === "queued" || r.status === "running");
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(load, 10_000);
+    return () => clearInterval(t);
+  }, [active, load]);
+
+  async function queue() {
+    setBusy(true);
+    try { await api("/api/admin/training", token, { method: "POST" }); load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not start it."); }
+    finally { setBusy(false); }
+  }
+  async function cancel(id: string) {
+    try { await api(`/api/admin/training/${id}`, token, { method: "DELETE" }); load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not cancel it."); }
+  }
+
+  const seen = data?.workerLastSeen ? Date.now() - new Date(data.workerLastSeen).getTime() : null;
+  const online = seen !== null && seen < 3 * 60_000;
+  const pct = (x: number | null) => (x == null ? "—" : `${(x * 100).toFixed(1)}%`);
+  const time = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
+
+  return (
+    <div className="flex flex-col gap-4">
+      {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      <div className="card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <p className="font-display text-xl font-semibold">Train a new model</p>
+          <p className="text-ink-soft">
+            {data ? `${data.waiting} approved ${data.waiting === 1 ? "video is" : "videos are"} waiting to be trained on.` : "Loading…"}
+          </p>
+          <p className="flex items-center gap-2 text-sm text-ink-quiet">
+            <span className={`h-2.5 w-2.5 rounded-full ${online ? "bg-brand" : "bg-ink-quiet/40"}`} />
+            Team laptop: {online ? "on and ready" : data?.workerLastSeen ? `last seen ${time(data.workerLastSeen)}` : "never connected"}
+          </p>
+        </div>
+        <button onClick={queue} disabled={busy || !data || active} className="btn-primary">
+          <Cpu size={18} /> {active ? "A run is in progress" : "Train a new model"}
+        </button>
+      </div>
+      <p className="text-sm text-ink-quiet">
+        Training runs on the team laptop, because it uses data that must not be uploaded. Keep{" "}
+        <code>python scripts/train_worker.py</code> running there. It brings in the approved videos, keeps their clean
+        repetitions, trains five models (about 30 minutes), and puts the new model live only if it recognises the
+        held-out team member at least as well as the current one.
+      </p>
+      {data?.runs.length === 0 && <div className="card p-6 text-ink-soft">No training runs yet.</div>}
+      <div className="flex flex-col gap-3">
+        {data?.runs.map((r) => {
+          const [label, style] = RUN_TEXT[r.status];
+          return (
+            <article key={r.id} className="card flex flex-col gap-2 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{label}</span>
+                <span className="text-sm text-ink-quiet">Asked {time(r.requested_at)}{r.finished_at && ` · finished ${time(r.finished_at)}`}</span>
+              </div>
+              {r.step && (r.status === "running" || r.status === "queued") && <p className="text-ink-soft">{r.step}</p>}
+              {(r.videos_added != null || r.new_accuracy != null) && (
+                <p className="text-sm text-ink-soft">
+                  {r.videos_added != null && `${r.videos_added} new ${r.videos_added === 1 ? "video" : "videos"}, ${r.clips_added ?? 0} repetitions kept. `}
+                  {r.new_accuracy != null && `Held-out team member ${r.test_signer ?? ""}: new ${pct(r.new_accuracy)} vs current ${pct(r.old_accuracy)}.`}
+                </p>
+              )}
+              {r.message && <p className="text-sm text-ink-soft">{r.message}</p>}
+              {r.status === "queued" && (
+                <button onClick={() => cancel(r.id)} className="self-start text-sm font-semibold text-red-700 hover:underline">Cancel</button>
+              )}
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

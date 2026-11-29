@@ -45,7 +45,7 @@ After retraining, publish the new model with:
 5. In the Hugging Face Space, add the variable `SUPABASE_URL` = the Project URL. The server uses it to check sign-in tokens.
 6. Admin accounts: in SQL Editor > New query, run `supabase/migrations/0001_roles.sql`. Then, for each team member who has signed in once, run the `insert` shown at the top of that file with their email. Admins see an **Admin** badge. Nobody can make themselves an admin from the website.
 7. Uploads: run `supabase/migrations/0002_uploads.sql` the same way. It adds the uploads and profiles tables, their rules and "Delete my account".
-8. Run `supabase/migrations/0003_admin_roles.sql`. After that, admins can make other people admins (or remove them) on the Admin page's Users tab. Only the very first admin needs the SQL `insert` from step 6. Nobody can remove their own admin role, so there is always at least one admin.
+8. Run `supabase/migrations/0003_admin_roles.sql` and then `supabase/migrations/0004_training.sql`. After that, admins can make other people admins (or remove them) on the Admin page's Users tab. Only the very first admin needs the SQL `insert` from step 6. Nobody can remove their own admin role, so there is always at least one admin.
 
 If sign-in fails with "Unable to exchange external code", the Client secret in Supabase doesn't match the Google client. In the Google client, use **Add secret**, then paste the new secret into Supabase.
 
@@ -80,14 +80,23 @@ If Vercel can't link the GitHub repository (only the repository's owner can inst
    - the three Cloudinary values;
    - `ETHSL_SPACE` and `ETHSL_MODEL_REPO`.
 2. Optional: `data/contributions/team_emails.json` maps team members' Google emails to their first names, e.g. `{"someone@example.com": "estifanos"}`, so their videos keep the signer IDs s01–s04. This file is personal data and stays local.
-3. Admins approve videos on the website's Admin page. Then run `python scripts/sync_contributions.py`, which:
+3. Start the training worker and leave it running: `python scripts/train_worker.py`. Then an admin can click **Train a new model** on the Admin page's Training tab. The worker:
+   - brings in the approved videos;
+   - keeps the repetitions the splitter didn't flag;
+   - trains five models (about 30 minutes);
+   - puts the new model live only if it recognises the held-out team member at least as well as the current one.
+
+   The Training tab shows each step and whether the laptop is on. Training never runs in the cloud, because it uses data that must not be uploaded.
+
+   The manual route still works, and is described in steps 4 to 6.
+4. Admins approve videos on the website's Admin page. Then run `python scripts/sync_contributions.py`, which:
    - downloads the newly approved videos;
    - splits each into repetitions under an anonymous signer ID (c01, c02, …);
    - deletes the local copies of any video its owner has since deleted.
 
    `--dry-run` only shows what it would do.
-4. In the local app (`python app/web`), open the Review tab, untick bad repetitions, approve, then retrain.
-5. Publish the new model with `python scripts/publish_model.py --note "what changed"`. It uploads the model and its info (date, score on the held-out signer, your note) to the private repository, then restarts the server. The Admin page's Model tab shows the result.
+5. In the local app (`python app/web`), open the Review tab, untick bad repetitions, approve, then retrain.
+6. Publish the new model with `python scripts/publish_model.py --note "what changed"`. It uploads the model and its info (date, score on the held-out signer, your note) to the private repository, then restarts the server. The Admin page's Model tab shows the result.
 
 ## Running it on a laptop
 

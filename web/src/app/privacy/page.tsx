@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useI18n } from "@/lib/i18n";
 
 type Lang = "en" | "am";
 
@@ -34,20 +34,12 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; items: 
 };
 
 export default function Privacy() {
-  const [lang, setLang] = useState<Lang>("en");
+  const { lang } = useI18n();
   const t = TEXT[lang];
   return (
-    <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6" lang={lang}>
+    <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className={`eyebrow ${lang === "am" ? "tracking-normal" : ""}`}>{t.eyebrow}</p>
-        <div className="flex gap-1 rounded-xl bg-paper-deep p-1" role="group" aria-label="Language">
-          {(["en", "am"] as Lang[]).map((l) => (
-            <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${lang === l ? "bg-paper-card text-ink shadow-sm" : "text-ink-soft"}`}>
-              {l === "en" ? "English" : "አማርኛ"}
-            </button>
-          ))}
-        </div>
       </div>
       <h1 className="mt-2 font-display text-4xl font-bold">{t.title}</h1>
       <p className="mt-4 text-lg text-ink-soft">{t.lead}</p>

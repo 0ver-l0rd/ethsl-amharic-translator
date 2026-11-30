@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 type Theme = "system" | "light" | "dark";
 const ORDER: Theme[] = ["system", "light", "dark"];
-const LABEL: Record<Theme, string> = { system: "Theme: same as this device", light: "Theme: light", dark: "Theme: dark" };
 
 /** Runs before the page shows (see layout.tsx), so a dark page never flashes white. */
 export const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d)}catch(e){}`;
@@ -18,6 +18,8 @@ function apply(theme: Theme) {
 /** Cycles: same as the device → light → dark. Remembered in this browser only. */
 export function ThemeToggle({ withLabel = false }: { withLabel?: boolean }) {
   const [theme, setTheme] = useState<Theme>("system");
+  const { t } = useI18n();
+  const LABEL: Record<Theme, string> = t.theme;
 
   useEffect(() => {
     let saved: Theme = "system";

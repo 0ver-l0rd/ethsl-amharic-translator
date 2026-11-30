@@ -127,9 +127,10 @@ def _stream_parallel(cmds: Dict[str, list], cwd: Path, threads: int) -> Iterator
         raise RuntimeError(f"finetune.py failed for {', '.join(failed)}")
 
 
-def run(out_dir: Path = CANDIDATE_DIR, seeds=SEEDS) -> Iterator[str]:
+def run(out_dir: Path = CANDIDATE_DIR, seeds=SEEDS, loso: bool = False) -> Iterator[str]:
     """Rebuild the dataset and train a candidate model (an average of one
-    model per seed), yielding log lines."""
+    model per seed), yielding log lines. With `loso`, also measure it the report's way:
+    each team member held out in turn (src/loso.py; 20 more training runs), into loso.json."""
     py = sys.executable
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -143,7 +144,8 @@ def run(out_dir: Path = CANDIDATE_DIR, seeds=SEEDS) -> Iterator[str]:
     members = [out_dir / f"seed_{seed}" for seed in seeds]
     cmds = {f"seed {seed}": [py, "finetune.py", "--config", str(_write_config(m, seed)), "--arch", "lstm"]
             for seed, m in zip(seeds, members)}
-    threads = max(1, (os.cpu_count() or 4) // len(seeds))
+    # ETHSL_TRAIN_THREADS: per model; set it where os.cpu_count() overstates the CPUs (containers)
+    threads = int(os.environ.get("ETHSL_TRAIN_THREADS") or max(1, (os.cpu_count() or 4) // len(seeds)))
     yield from _stream_parallel(cmds, ROOT / "module2_finetune", threads)
     yield ">>> Combining them into one model"
     yield from _stream([py, "scripts/combine_models.py", "--out", str(out_dir), *map(str, members)], ROOT)
@@ -156,6 +158,10 @@ def run(out_dir: Path = CANDIDATE_DIR, seeds=SEEDS) -> Iterator[str]:
         "clips": int(len(np.load(ROOT / "data" / "processed" / "y.npy"))),
         "models": len(seeds),
     }, indent=2) + "\n", encoding="utf-8")
+    if loso:
+        from src import loso as loso_mod
+        yield from loso_mod.run_all(out_dir / "loso", seeds=seeds)
+        shutil.copy2(out_dir / "loso" / "loso.json", out_dir / "loso.json")
     yield ">>> Done. Compare the scores, then press 'Use this model' to switch the live app to it."
 
 
@@ -172,6 +178,11 @@ def scores(model_dir: Path) -> Optional[Dict]:
         r = json.loads(results.read_text(encoding="utf-8"))[0]
         out["unseen_signer"] = r.get("signer_independent", {}).get("accuracy")
         out["seen_signers"] = r.get("signer_dependent", {}).get("accuracy")
+    loso = model_dir / "loso.json"
+    if loso.exists():                       # each team member held out in turn (src/loso.py)
+        l = json.loads(loso.read_text(encoding="utf-8"))
+        out["loso_top1"], out["loso_top3"] = l["mean"]["top1"], l["mean"]["top3"]
+        out["loso_per_signer"] = {k: v["top1"] for k, v in l["signers"].items()}
     return out
 
 
@@ -182,6 +193,6 @@ def promote(candidate: Path = CANDIDATE_DIR, live: Path = LIVE_DIR) -> None:
     live.mkdir(parents=True, exist_ok=True)
     if (live / "best_model.h5").exists():
         shutil.copy2(live / "best_model.h5", live / "previous_model.h5")
-    for name in ("best_model.h5", "all_results.json", "summary.json", "comparison_results.csv"):
+    for name in ("best_model.h5", "all_results.json", "summary.json", "comparison_results.csv", "loso.json"):
         if (candidate / name).exists():
             shutil.copy2(candidate / name, live / name)

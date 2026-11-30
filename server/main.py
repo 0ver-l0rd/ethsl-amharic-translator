@@ -34,12 +34,14 @@ Run locally:  ALLOW_ANONYMOUS=1 .venv/bin/uvicorn server.main:app --port 8000
 
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import struct
 import sys
 import threading
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
@@ -93,9 +95,22 @@ def model_path() -> Path:
     return path
 
 
-def load_engine(vocab: Vocabulary):
-    from app.inference_engine import InferenceEngine
-    return InferenceEngine(str(model_path()), vocab)
+def model_info(path: Path) -> dict:
+    """What publish_model.py wrote next to the model (date, scores), plus the file's fingerprint."""
+    info = {}
+    try:
+        local = path.with_name("model_info.json")
+        if local.exists():
+            info = json.loads(local.read_text(encoding="utf-8"))
+        elif os.environ.get("MODEL_REPO"):
+            from huggingface_hub import hf_hub_download
+            got = hf_hub_download(os.environ["MODEL_REPO"], "model_info.json",
+                                  token=os.environ.get("HF_TOKEN", "").strip() or None)
+            info = json.loads(Path(got).read_text(encoding="utf-8"))
+    except Exception:                                   # an older upload has no model_info.json
+        info = {}
+    info["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return info
 
 
 def state_of(session: LiveSession, vocab: Vocabulary) -> dict:
@@ -128,12 +143,16 @@ def create_app(engine=None, tts=None) -> FastAPI:
     """The server; tests pass a fake engine and speech."""
     vocab = Vocabulary(str(VOCAB_PATH))
     phrases = phrases_for(vocab)
-    state = {"engine": SharedEngine(engine) if engine is not None else None, "tts": tts}
+    state = {"engine": SharedEngine(engine) if engine is not None else None, "tts": tts, "model": {},
+             "started": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sessions": 0, "signs": 0}
 
     origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
     def get_engine() -> SharedEngine:
         if state["engine"] is None:
-            state["engine"] = SharedEngine(load_engine(vocab))
+            path = model_path()
+            from app.inference_engine import InferenceEngine
+            state["engine"] = SharedEngine(InferenceEngine(str(path), vocab))
+            state["model"] = model_info(path)
         return state["engine"]
 
     def get_tts():
@@ -160,7 +179,9 @@ def create_app(engine=None, tts=None) -> FastAPI:
         return {"ok": True, "model_loaded": e is not None,
                 "members": getattr(e.engine, "members", None) if e else None,
                 "mirror": getattr(e.engine, "mirror", None) if e else None,
-                "threshold": e.threshold if e else None}
+                "threshold": e.threshold if e else None,
+                "model": state["model"], "started": state["started"],
+                "sessions": state["sessions"], "signs": state["signs"]}
 
     @api.get("/vocabulary")
     def vocabulary():
@@ -180,6 +201,7 @@ def create_app(engine=None, tts=None) -> FastAPI:
             return
         engine = await asyncio.to_thread(get_engine)
         session = LiveSession(engine, sequence_length=30, phrases=phrases)
+        state["sessions"] += 1
         last = None
         try:
             while True:
@@ -211,6 +233,7 @@ def create_app(engine=None, tts=None) -> FastAPI:
                     await ws.send_text(json.dumps(now, ensure_ascii=False))
                     last = now
                 if to_say:
+                    state["signs"] += 1
                     path = await asyncio.to_thread(get_tts().to_file, to_say)
                     audio = base64.b64encode(Path(path).read_bytes()).decode() if path else None
                     await ws.send_text(json.dumps({"type": "say", "text": to_say, "audio": audio},

@@ -1,15 +1,24 @@
 import type { Config } from "tailwindcss";
 
-// The same palette as the defense slides: deep navy ink, warm paper, a teal accent and a gold highlight.
+// The palette of the defense slides (navy ink, warm paper, teal, gold), as CSS variables in
+// globals.css so every page switches between the light and dark themes by itself.
+const v = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
+  darkMode: "class",
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       colors: {
-        ink: { DEFAULT: "#14233A", soft: "#4A5566", quiet: "#6B7584" },
-        paper: { DEFAULT: "#F6F3EC", deep: "#ECE6D9", card: "#FBFAF6", line: "#DCD5C6" },
-        brand: { DEFAULT: "#23706E", dark: "#1A5654", tint: "#E6F0EE" },
-        gold: { DEFAULT: "#E3A72F", tint: "#FBF0D9" },
+        ink: { DEFAULT: v("ink"), soft: v("ink-soft"), quiet: v("ink-quiet") },
+        paper: { DEFAULT: v("paper"), deep: v("paper-deep"), card: v("paper-card"), line: v("paper-line") },
+        brand: { DEFAULT: v("brand"), dark: v("brand-dark"), tint: v("brand-tint") },
+        gold: { DEFAULT: "#E3A72F", tint: v("gold-tint") },
+        onbrand: v("onbrand"),
+        danger: { DEFAULT: v("danger"), tint: v("danger-tint"), line: v("danger-line") },
+        // The same in both themes: camera and video surfaces, and text on them
+        night: "#14233A",
+        snow: "#F6F3EC",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "var(--font-ethiopic)", "system-ui", "sans-serif"],

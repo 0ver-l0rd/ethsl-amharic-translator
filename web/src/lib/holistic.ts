@@ -87,9 +87,11 @@ const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10]
 const ARM_LINKS = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24]];
 
 /** Draw the camera picture and the tracked arms and hands. */
-export function drawResults(ctx: CanvasRenderingContext2D, r: HolisticResults) {
+/** Draws the camera picture. With `lines`, also the tracked arms and hands (off on the site: people found them distracting). */
+export function drawResults(ctx: CanvasRenderingContext2D, r: HolisticResults, lines = false) {
   const { width: w, height: h } = ctx.canvas;
   ctx.drawImage(r.image, 0, 0, w, h);
+  if (!lines) return;
   const line = (pts: Landmark[] | undefined, links: number[][], color: string, width: number) => {
     if (!pts) return;
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round";

@@ -36,12 +36,33 @@ function loadScript(): Promise<void> {
   });
 }
 
+/** The model file: 17 MB unpacked, 13.6 MB compressed; most of the ~16 MB first download (the browser keeps it afterwards). */
+export const MODEL_BYTES = 16_877_755;
+
+/**
+ * Reports the model file's download progress. MediaPipe fetches it with XMLHttpRequest and gives no
+ * progress of its own, so this listens on that request. Returns a function that stops listening.
+ */
+function watchModelDownload(onProgress: (loaded: number, total: number) => void): () => void {
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: Parameters<typeof open>) {
+    if (String(args[1]).includes("holistic_solution_packed_assets.data"))
+      this.addEventListener("progress", (e) => onProgress(e.loaded, e.lengthComputable ? e.total : MODEL_BYTES));
+    return open.apply(this, args);
+  } as typeof open;
+  return () => { XMLHttpRequest.prototype.open = open; };
+}
+
 /**
  * A ready Holistic tracker. selfieMode mirrors the picture, as the local apps do (they flip each camera
  * frame before tracking), so the signer sees themselves as in a mirror.
  */
-export async function createHolistic(onResults: (r: HolisticResults) => void, lite = false): Promise<HolisticInstance> {
+export async function createHolistic(
+  onResults: (r: HolisticResults) => void,
+  { lite = false, onProgress }: { lite?: boolean; onProgress?: (loaded: number, total: number) => void } = {},
+): Promise<HolisticInstance> {
   await loadScript();
+  const unwatch = onProgress ? watchModelDownload(onProgress) : () => {};
   const h = new window.Holistic!({ locateFile: (f) => `${CDN}/${f}` });
   h.setOptions({
     modelComplexity: lite ? 0 : 1,
@@ -53,7 +74,11 @@ export async function createHolistic(onResults: (r: HolisticResults) => void, li
     selfieMode: true,
   });
   h.onResults(onResults);
-  await h.initialize();
+  try {
+    await h.initialize();
+  } finally {
+    unwatch();
+  }
   return h;
 }
 
@@ -81,26 +106,4 @@ export function packFrame(t: number, f: Float32Array): ArrayBuffer {
   view.setFloat64(0, t, true);
   for (let k = 0; k < FEATURES; k++) view.setFloat32(8 + 4 * k, f[k], true);
   return buf;
-}
-
-const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-const ARM_LINKS = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24]];
-
-/** Draw the camera picture and the tracked arms and hands. */
-/** Draws the camera picture. With `lines`, also the tracked arms and hands (off on the site: people found them distracting). */
-export function drawResults(ctx: CanvasRenderingContext2D, r: HolisticResults, lines = false) {
-  const { width: w, height: h } = ctx.canvas;
-  ctx.drawImage(r.image, 0, 0, w, h);
-  if (!lines) return;
-  const line = (pts: Landmark[] | undefined, links: number[][], color: string, width: number) => {
-    if (!pts) return;
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round";
-    for (const [a, b] of links) {
-      if (!pts[a] || !pts[b]) continue;
-      ctx.beginPath(); ctx.moveTo(pts[a].x * w, pts[a].y * h); ctx.lineTo(pts[b].x * w, pts[b].y * h); ctx.stroke();
-    }
-  };
-  line(r.poseLandmarks, ARM_LINKS, "rgba(246,243,236,0.75)", 3);
-  line(r.leftHandLandmarks, HAND_LINKS, "#E3A72F", 3);
-  line(r.rightHandLandmarks, HAND_LINKS, "#4FB3AF", 3);
 }

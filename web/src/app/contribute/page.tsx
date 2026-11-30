@@ -6,6 +6,7 @@ import { CheckCircle2, Circle, FileVideo, Square, Upload as UploadIcon, Video } 
 import { useAuth } from "@/components/AuthProvider";
 import { SignInGate } from "@/components/SignInGate";
 import { MAX_BYTES, MAX_SECONDS, api, type Word } from "@/lib/api";
+import { openCamera } from "@/lib/camera";
 import { RECOGNITION_URL } from "@/lib/config";
 import { useI18n } from "@/lib/i18n";
 
@@ -222,7 +223,7 @@ function VideoPicker({ video, onVideo, disabled }: { video: File | null; onVideo
   async function startRecording() {
     setError(null);
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+      const s = await openCamera();
       stream.current = s;
       const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
       const rec = new MediaRecorder(s, type ? { mimeType: type, videoBitsPerSecond: 2_500_000 } : undefined);

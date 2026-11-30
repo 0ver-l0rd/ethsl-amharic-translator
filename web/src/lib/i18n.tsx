@@ -38,7 +38,6 @@ const en = {
       ["Sign one word at a time", "Lower your hands, or hold them still, after each sign."],
       ["Read it and hear it", "The Amharic word or phrase appears and is spoken aloud."],
     ] as [string, string][],
-    disclaimer: "Accuracy is measured on team members left out of training: 80.5% of signs right on the first guess, 93.6% among the top three. It can be lower for signs made differently, and it does not understand EthSL grammar or facial expressions. Please don’t rely on it in medical or legal situations.",
   },
   gate: {
     checking: "Checking your sign-in…",
@@ -183,7 +182,6 @@ const am: Messages = {
       ["አንድ ጊዜ አንድ ቃል ያሳዩ", "ከእያንዳንዱ ምልክት በኋላ እጆችዎን ዝቅ ያድርጉ ወይም ዝም ብለው ይያዙ።"],
       ["ያንብቡት፣ ይስሙትም", "የአማርኛው ቃል ወይም ሐረግ ይታያል፤ በድምፅም ይነበባል።"],
     ],
-    disclaimer: "ትክክለኛነቱ የተለካው ከሥልጠና ውጭ በተደረጉ የቡድን አባላት ላይ ነው፦ 80.5% ምልክቶች በመጀመሪያው ግምት ትክክል ናቸው፤ 93.6% ደግሞ ከመጀመሪያዎቹ ሦስት ግምቶች ውስጥ ናቸው። በተለየ መንገድ ለሚሠሩ ምልክቶች ዝቅ ሊል ይችላል፤ የምልክት ቋንቋውን ሰዋስው ወይም የፊት ገጽታዎችን አይረዳም። እባክዎ በሕክምና ወይም በሕግ ጉዳዮች ላይ አይመኩበት።",
   },
   gate: {
     checking: "መግባትዎን በማረጋገጥ ላይ…",

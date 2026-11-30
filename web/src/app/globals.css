@@ -2,12 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Light theme (default). Values are "R G B" so Tailwind can add opacity. */
+:root {
+  color-scheme: light;
+  --ink: 20 35 58;          --ink-soft: 74 85 102;      --ink-quiet: 107 117 132;
+  --paper: 246 243 236;     --paper-deep: 236 230 217;  --paper-card: 251 250 246;  --paper-line: 220 213 198;
+  --brand: 35 112 110;      --brand-dark: 26 86 84;     --brand-tint: 230 240 238;
+  --gold-tint: 251 240 217; --onbrand: 246 243 236;
+  --danger: 153 27 27;      --danger-tint: 254 242 242; --danger-line: 252 165 165;
+}
+
+/* Dark theme: deep navy surfaces, light text, a brighter teal that dark text can sit on */
+.dark {
+  color-scheme: dark;
+  --ink: 236 239 244;       --ink-soft: 183 191 204;    --ink-quiet: 139 149 165;
+  --paper: 13 21 33;        --paper-deep: 25 36 53;     --paper-card: 18 28 43;     --paper-line: 41 54 74;
+  --brand: 77 182 177;      --brand-dark: 104 199 195;  --brand-tint: 22 50 51;
+  --gold-tint: 58 46 20;    --onbrand: 13 21 33;
+  --danger: 252 165 165;    --danger-tint: 69 20 24;    --danger-line: 127 45 45;
+}
+
 html { -webkit-text-size-adjust: 100%; }
 body { @apply bg-paper text-ink antialiased; }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50; }
-  .btn-primary { @apply btn bg-brand text-paper hover:bg-brand-dark; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-50; }
+  .btn-primary { @apply btn bg-brand text-onbrand hover:bg-brand-dark; }
   .btn-quiet { @apply btn border border-paper-line bg-paper-card text-ink hover:bg-paper-deep; }
   .card { @apply rounded-2xl border border-paper-line bg-paper-card; }
   .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em] text-brand; }

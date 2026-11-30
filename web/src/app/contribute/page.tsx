@@ -156,7 +156,7 @@ function ContributeForm() {
           </span>
         </label>
         {stage.kind === "error" && (
-          <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{stage.message}</p>
+          <p role="alert" className="mt-4 rounded-lg border border-danger-line bg-danger-tint px-4 py-3 text-sm text-danger">{stage.message}</p>
         )}
         {stage.kind === "uploading" && (
           <div className="mt-4">
@@ -256,7 +256,7 @@ function VideoPicker({ video, onVideo, disabled }: { video: File | null; onVideo
   return (
     <div className="mt-4 flex flex-col gap-3">
       {recording && (
-        <div className="relative overflow-hidden rounded-xl bg-ink">
+        <div className="relative overflow-hidden rounded-xl bg-night">
           <video ref={live} muted playsInline className="aspect-video w-full -scale-x-100 object-cover" />
           <span className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-red-600 px-3 py-1 text-sm font-semibold text-white">
             <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
@@ -264,9 +264,9 @@ function VideoPicker({ video, onVideo, disabled }: { video: File | null; onVideo
         </div>
       )}
       {!recording && previewUrl && (
-        <video src={previewUrl} controls playsInline className="aspect-video w-full rounded-xl bg-ink" />
+        <video src={previewUrl} controls playsInline className="aspect-video w-full rounded-xl bg-night" />
       )}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap gap-3">
         {recording ? (
           <button onClick={() => recorder.current?.stop()} className="btn-primary"><Square size={16} /> Stop recording</button>

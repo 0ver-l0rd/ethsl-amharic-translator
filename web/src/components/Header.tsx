@@ -6,6 +6,7 @@ import { useState } from "react";
 import { LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { Logo } from "./Logo";
+import { ThemeToggle } from "./ThemeToggle";
 
 // "signed": shown only when signed in; "admin": only to admins.
 const NAV: { href: string; label: string; show?: "signed" | "admin" }[] = [
@@ -37,7 +38,8 @@ export function Header() {
               {n.label}
             </Link>
           ))}
-          <div className="ml-3">
+          <ThemeToggle />
+          <div className="ml-1">
             {loading ? null : user ? (
               <div className="flex items-center gap-3">
                 {role === "admin" && (
@@ -74,6 +76,7 @@ export function Header() {
           {user && role === "admin" && (
             <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">Signed in as admin</p>
           )}
+          <ThemeToggle withLabel />
           {user ? (
             <button onClick={signOut} className="btn-quiet mt-2 w-full">Sign out</button>
           ) : (

@@ -48,7 +48,7 @@ function MyUploads() {
 
   return (
     <div className="flex flex-col gap-6">
-      {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-danger-line bg-danger-tint px-4 py-3 text-sm text-danger">{error}</p>}
       {!uploads && !error && <p className="text-ink-soft">Loading…</p>}
       {uploads?.length === 0 && (
         <div className="card p-8 text-ink-soft">
@@ -59,7 +59,7 @@ function MyUploads() {
         {uploads?.map((u) => (
           <article key={u.id} className="card overflow-hidden">
             {u.links ? (
-              <video src={u.links.video} poster={u.links.poster} controls preload="none" playsInline className="aspect-video w-full bg-ink" />
+              <video src={u.links.video} poster={u.links.poster} controls preload="none" playsInline className="aspect-video w-full bg-night" />
             ) : (
               <div className="grid aspect-video w-full place-items-center bg-paper-deep text-sm text-ink-quiet">Video deleted</div>
             )}
@@ -73,7 +73,7 @@ function MyUploads() {
               </div>
               <p className="text-sm text-ink-quiet">{formatDate(u.created_at)} · {formatDuration(u.duration_s)}</p>
               {u.review_note && <p className="text-sm text-ink-soft">Team note: {u.review_note}</p>}
-              <button onClick={() => remove(u)} className="mt-1 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-red-700 hover:underline">
+              <button onClick={() => remove(u)} className="mt-1 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-danger hover:underline">
                 <Trash2 size={16} /> Delete
               </button>
             </div>
@@ -104,14 +104,14 @@ function DeleteAccount() {
   }
 
   return (
-    <div className="card border-red-200 p-6">
+    <div className="card border-danger-line p-6">
       <h2 className="font-display text-xl font-semibold">Delete my account</h2>
       <p className="mt-2 text-ink-soft">
         Deletes every video you added and your sign-in. Copies the team already took for training are deleted the next
         time the team updates its training data. A model trained before that can&apos;t unlearn them.
       </p>
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-      <button onClick={run} disabled={busy} className="btn mt-4 border border-red-300 bg-red-50 text-red-800 hover:bg-red-100">
+      {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+      <button onClick={run} disabled={busy} className="btn mt-4 border border-danger-line bg-danger-tint text-danger hover:bg-danger-tint">
         <Trash2 size={18} /> {busy ? "Deleting…" : "Delete my account"}
       </button>
     </div>

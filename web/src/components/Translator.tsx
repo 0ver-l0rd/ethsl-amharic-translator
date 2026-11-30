@@ -20,10 +20,10 @@ type ServerState = {
 type Phase = "starting" | "camera-error" | "tracker-error" | "connecting" | "live" | "offline" | "signed-out";
 
 const STATUS: Record<ServerState["status"], { text: string; tone: string }> = {
-  no_body: { text: "Step into view of the camera", tone: "bg-ink-quiet" },
-  ready: { text: "Ready · raise your hands and sign", tone: "bg-brand" },
+  no_body: { text: "Step into view of the camera", tone: "bg-[#6B7584]" },
+  ready: { text: "Ready · raise your hands and sign", tone: "bg-[#23706E]" },
   signing: { text: "Signing… lower your hands when done", tone: "bg-[#2563EB]" },
-  recognising: { text: "Recognising…", tone: "bg-gold text-ink" },
+  recognising: { text: "Recognising…", tone: "bg-gold text-night" },
 };
 
 const EMPTY: ServerState = { status: "no_body", message: "", guesses: [], label: "", amharic: "", english: "",
@@ -127,7 +127,7 @@ export function Translator({ token }: { token: string | null }) {
 
   const toggleSpeech = () => { speechRef.current = !speech; setSpeech(!speech); };
   const status = view.message
-    ? { text: view.message, tone: "bg-gold text-ink" }
+    ? { text: view.message, tone: "bg-gold text-night" }
     : STATUS[view.status] ?? STATUS.no_body;
   const big = view.phrase?.amharic || view.amharic;
   const small = view.phrase
@@ -137,18 +137,18 @@ export function Translator({ token }: { token: string | null }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-      <div className="card relative self-start overflow-hidden bg-ink">
+      <div className="card relative self-start overflow-hidden bg-night">
         <video ref={videoRef} playsInline muted className="hidden" />
         <canvas ref={canvasRef} className="aspect-video w-full object-contain" aria-label="Your camera, with the tracked hands" />
         {phase !== "live" && (
-          <div className="absolute inset-0 grid place-items-center bg-ink/80 p-6 text-center text-paper">
+          <div className="absolute inset-0 grid place-items-center bg-night/80 p-6 text-center text-snow">
             <Overlay phase={phase} waking={waking} />
           </div>
         )}
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className={`rounded-xl px-5 py-4 text-lg font-semibold text-paper ${status.tone}`} role="status" aria-live="polite">
+        <div className={`rounded-xl px-5 py-4 text-lg font-semibold text-snow ${status.tone}`} role="status" aria-live="polite">
           {status.text}
         </div>
 
@@ -220,7 +220,7 @@ function Msg({ icon, title, text }: { icon: React.ReactNode; title: string; text
     <div className="flex max-w-sm flex-col items-center gap-3">
       <span className="text-gold">{icon}</span>
       <p className="font-display text-xl font-semibold">{title}</p>
-      <p className="text-paper/80">{text}</p>
+      <p className="text-snow/80">{text}</p>
     </div>
   );
 }

@@ -100,7 +100,7 @@ function Review() {
       <p className="text-sm text-ink-quiet">
         Approved videos are used the next time someone clicks <strong>Train a new model</strong> on the Training tab.
       </p>
-      {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-danger-line bg-danger-tint px-4 py-3 text-sm text-danger">{error}</p>}
       {!uploads && !error && <p className="text-ink-soft">Loading…</p>}
       {uploads?.length === 0 && <div className="card p-8 text-ink-soft">Nothing here.</div>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -109,7 +109,7 @@ function Review() {
           return (
             <article key={u.id} className="card overflow-hidden">
               {u.links ? (
-                <video src={u.links.video} poster={u.links.poster} controls preload="none" playsInline className="aspect-video w-full bg-ink" />
+                <video src={u.links.video} poster={u.links.poster} controls preload="none" playsInline className="aspect-video w-full bg-night" />
               ) : (
                 <div className="grid aspect-video w-full place-items-center bg-paper-deep text-sm text-ink-quiet">Video deleted</div>
               )}
@@ -174,8 +174,8 @@ function Users() {
 
   return (
     <div className="flex flex-col gap-4">
-      {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-      {roleError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{roleError}</p>}
+      {error && <p role="alert" className="rounded-lg border border-danger-line bg-danger-tint px-4 py-3 text-sm text-danger">{error}</p>}
+      {roleError && <p role="alert" className="rounded-lg border border-danger-line bg-danger-tint px-4 py-3 text-sm text-danger">{roleError}</p>}
       {!people && !error && <p className="text-ink-soft">Loading…</p>}
       {people && (
         <>
@@ -210,7 +210,7 @@ function Users() {
                         <span className="text-ink-quiet">{p.isAdmin ? "Admin (you)" : "—"}</span>
                       ) : p.isAdmin ? (
                         <button disabled={busy === p.id} onClick={() => setAdmin(p, false)}
-                          className="whitespace-nowrap rounded-lg border border-paper-line px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          className="whitespace-nowrap rounded-lg border border-paper-line px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger-tint disabled:opacity-50">
                           Remove admin
                         </button>
                       ) : (
@@ -292,10 +292,10 @@ function Model() {
 const RUN_TEXT: Record<TrainingRun["status"], [string, string]> = {
   queued: ["Waiting for the trainer", "bg-gold-tint text-ink"],
   running: ["Training", "bg-brand-tint text-brand-dark"],
-  published: ["New model is live", "bg-brand text-paper"],
+  published: ["New model is live", "bg-brand text-onbrand"],
   kept_old: ["Kept the old model", "bg-paper-deep text-ink"],
   nothing_new: ["Nothing new to train on", "bg-paper-deep text-ink"],
-  failed: ["Failed", "bg-red-50 text-red-800"],
+  failed: ["Failed", "bg-danger-tint text-danger"],
   cancelled: ["Cancelled", "bg-paper-deep text-ink-quiet"],
 };
 
@@ -335,7 +335,7 @@ function Training() {
 
   return (
     <div className="flex flex-col gap-4">
-      {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-danger-line bg-danger-tint px-4 py-3 text-sm text-danger">{error}</p>}
       <div className="card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
           <p className="font-display text-xl font-semibold">Train a new model</p>
@@ -377,7 +377,7 @@ function Training() {
               )}
               {r.message && <p className="text-sm text-ink-soft">{r.message}</p>}
               {r.status === "queued" && (
-                <button onClick={() => cancel(r.id)} className="self-start text-sm font-semibold text-red-700 hover:underline">Cancel</button>
+                <button onClick={() => cancel(r.id)} className="self-start text-sm font-semibold text-danger hover:underline">Cancel</button>
               )}
             </article>
           );

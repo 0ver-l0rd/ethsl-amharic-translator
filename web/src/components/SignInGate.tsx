@@ -27,7 +27,7 @@ export function SignInGate({ children, admin = false, reason }: { children: Reac
         <h2 className="font-display text-2xl font-semibold">Sign in to continue</h2>
         <p className="text-ink-soft">{reason}</p>
         {signInError && (
-          <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <p role="alert" className="rounded-lg border border-danger-line bg-danger-tint px-4 py-3 text-sm text-danger">
             Sign-in didn&apos;t work: {signInError}
           </p>
         )}
@@ -48,7 +48,7 @@ export function StatusBadge({ status }: { status: "pending" | "approved" | "reje
   const style = {
     pending: "bg-gold-tint text-ink",
     approved: "bg-brand-tint text-brand-dark",
-    rejected: "bg-red-50 text-red-800",
+    rejected: "bg-danger-tint text-danger",
   }[status];
   const text = { pending: "Waiting for review", approved: "Approved", rejected: "Rejected" }[status];
   return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{text}</span>;

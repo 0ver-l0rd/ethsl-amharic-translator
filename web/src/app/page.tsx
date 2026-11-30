@@ -42,7 +42,7 @@ export default function Home() {
         </div>
 
         <div className="card overflow-hidden shadow-sm" aria-hidden="true">
-          <div className="bg-ink px-6 py-3 text-sm font-semibold text-gold">READY · raise your hands and sign</div>
+          <div className="bg-night px-6 py-3 text-sm font-semibold text-gold">READY · raise your hands and sign</div>
           <div className="flex flex-col gap-2 p-6">
             <p className="font-ethiopic text-6xl leading-tight">እንዴት ነህ?</p>
             <p className="text-ink-soft"><span className="font-ethiopic">እንዴት + አንተ</span> · How are you?</p>

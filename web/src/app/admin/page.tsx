@@ -259,9 +259,7 @@ function Model() {
     ["Trained", health.model?.trained ? `${health.model.trained} · ${health.model.words ?? "?"} words, ${health.model.clips ?? "?"} clips` : "—"],
     ["Published", health.model?.published ? formatDate(health.model.published) : "—"],
     ...(health.model?.loso_top1 != null
-      ? [["A new person: right first time / in the top three", `${pct(health.model.loso_top1)} / ${pct(health.model.loso_top3)}`] as [string, string],
-         ["Each team member, left out of training in turn", Object.entries(health.model.loso_per_signer || {})
-           .map(([s, v]) => `${s} ${pct(v)}`).join(" · ")] as [string, string]]
+      ? [["A new person: right first time / in the top three", `${pct(health.model.loso_top1)} / ${pct(health.model.loso_top3)}`] as [string, string]]
       : [[`Right on a signer left out of training${health.model?.test_signer ? ` (${health.model.test_signer})` : ""}`,
           pct(health.model?.test_accuracy)] as [string, string]]),
     ["Model file", health.model?.sha256 ? health.model.sha256.slice(0, 12) : "—"],

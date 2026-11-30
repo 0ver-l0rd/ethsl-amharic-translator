@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw, Trash2, Volume2, VolumeX, Loader2, CameraOff, WifiOff } from "lucide-react";
 import { createHolistic, packFrame, toFeatures, type HolisticResults } from "@/lib/holistic";
-import { openCamera } from "@/lib/camera";
+import { openCamera, useVideoShape } from "@/lib/camera";
 import { translateSocketUrl } from "@/lib/config";
 import { useI18n, type Messages } from "@/lib/i18n";
 
@@ -57,6 +57,7 @@ export function Translator({ token }: { token: string | null }) {
   const [waking, setWaking] = useState(false);
   const [cameraError, setCameraError] = useState("");
   const [download, setDownload] = useState<number | null>(null);
+  const shape = useVideoShape();
   const { t } = useI18n();
 
   const send = useCallback((msg: object) => {
@@ -159,10 +160,10 @@ export function Translator({ token }: { token: string | null }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-      <div className="card relative self-start overflow-hidden bg-night">
+      <div className="card relative self-start justify-self-center overflow-hidden bg-night" style={shape.style}>
         {/* Mirrored, as the tracker sees it (selfieMode), so the signer sees themselves as in a mirror. */}
-        <video ref={videoRef} autoPlay playsInline muted aria-label={t.translate.canvas}
-          className="aspect-video w-full -scale-x-100 object-contain" />
+        <video ref={videoRef} autoPlay playsInline muted aria-label={t.translate.canvas} {...shape.events}
+          className="h-full w-full -scale-x-100 object-cover" />
         {phase !== "live" && (
           <div className={`absolute inset-0 grid place-items-center p-6 text-center text-snow ${phase === "starting" || phase.endsWith("error") ? "bg-night/85" : "bg-night/60"}`}>
             <Overlay phase={phase} waking={waking} cameraError={cameraError} download={download} t={t} />

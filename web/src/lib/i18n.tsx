@@ -4,7 +4,7 @@
 // remembered in this browser, and starts in Amharic on devices set to Amharic.
 // (The Admin page, for the team, stays in English.)
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useState, type ReactNode } from "react";
 
 export type Lang = "en" | "am";
 
@@ -334,14 +334,50 @@ export function useI18n(): I18n {
   return c;
 }
 
-/** English ⇄ አማርኛ */
+/** The UK flag for English, the Ethiopian flag for Amharic (drawn, since flag emoji show as letters on Windows). */
+function Flag({ lang }: { lang: Lang }) {
+  const id = useId().replace(/:/g, "");
+  if (lang === "am")
+    return (
+      <svg viewBox="0 0 12 6" width="20" height="10" aria-hidden="true" className="shrink-0 rounded-[2px] ring-1 ring-black/10">
+        <rect width="12" height="2" fill="#078930" />
+        <rect y="2" width="12" height="2" fill="#FCDD09" />
+        <rect y="4" width="12" height="2" fill="#DA121A" />
+        <circle cx="6" cy="3" r="1.75" fill="#0F47AF" />
+        <path d="M6 1.75l.29.9h.95l-.77.56.3.9L6 3.55l-.77.56.3-.9-.77-.56h.95z" fill="#FCDD09" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 60 30" width="20" height="10" aria-hidden="true" className="shrink-0 rounded-[2px] ring-1 ring-black/10">
+      <clipPath id={`t${id}`}><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z" /></clipPath>
+      <rect width="60" height="30" fill="#012169" />
+      <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
+      <path d="M0,0 L60,30 M60,0 L0,30" clipPath={`url(#t${id})`} stroke="#C8102E" strokeWidth="4" />
+      <path d="M30,0 v30 M0,15 h60" stroke="#fff" strokeWidth="10" />
+      <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" strokeWidth="6" />
+    </svg>
+  );
+}
+
+const OPTIONS: { lang: Lang; short: string; name: string }[] = [
+  { lang: "en", short: "EN", name: "English" },
+  { lang: "am", short: "አም", name: "አማርኛ" },
+];
+
+/** EN | አም, each with its flag; the current language is highlighted. */
 export function LanguageToggle({ withLabel = false }: { withLabel?: boolean }) {
   const { lang, t, setLang } = useI18n();
   return (
-    <button onClick={() => setLang(lang === "en" ? "am" : "en")} aria-label={`${t.header.language}: ${t.switchTo}`}
-      className={withLabel ? "btn-quiet mt-2 w-full" : "rounded-lg px-2.5 py-2 text-sm font-semibold text-ink-soft hover:bg-paper-deep hover:text-ink"}
-      lang={lang === "en" ? "am" : "en"}>
-      {t.switchTo}
-    </button>
+    <div role="group" aria-label={t.header.language}
+      className={`flex gap-0.5 rounded-lg border border-paper-line bg-paper-deep p-0.5 ${withLabel ? "mt-2 w-full" : ""}`}>
+      {OPTIONS.map((o) => (
+        <button key={o.lang} onClick={() => setLang(o.lang)} aria-pressed={lang === o.lang} lang={o.lang} title={o.name}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold transition ${
+            lang === o.lang ? "bg-paper-card text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}>
+          <Flag lang={o.lang} />
+          <span>{withLabel ? o.name : o.short}</span>
+        </button>
+      ))}
+    </div>
   );
 }

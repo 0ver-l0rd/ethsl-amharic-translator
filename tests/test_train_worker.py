@@ -98,3 +98,28 @@ def test_keep_clean_approves_unflagged_reps_and_rejects_all_flagged():
     videos, clips = tw.keep_clean(["a", "b"], approve=lambda uid, keep: approved.__setitem__(uid, keep),
                                   reject=rejected.append, load=lambda uid: SimpleNamespace(reps=reps[uid]))
     assert approved == {"a": [1, 3]} and rejected == ["b"] and (videos, clips) == (1, 2)
+
+
+def test_the_team_average_decides_when_both_models_have_it():
+    remote = FakeRemote()
+    calls, s = steps()
+    s["scores"] = lambda which: ({"loso_top1": 0.79, "unseen_signer": 0.90, "test_signer": "s04"} if which == "candidate"
+                                 else {"loso_top1": 0.805, "unseen_signer": 0.68, "test_signer": "s04"})
+    assert tw.process({"id": "r1"}, remote, **s) == "kept_old"           # 79.0% < 80.5%, despite s04 alone
+    assert remote.fields["test_signer"] == "s01-s04" and remote.fields["new_accuracy"] == 0.79
+
+
+def test_measure_prefers_the_team_average():
+    assert tw.measure({"loso_top1": 0.8, "unseen_signer": 0.7, "test_signer": "s04"}) == (0.8, "s01-s04")
+    assert tw.measure({"unseen_signer": 0.7, "test_signer": "s04"}) == (0.7, "s04")
+
+
+def test_clips_left_by_an_interrupted_run_still_get_trained():
+    remote = FakeRemote()
+    calls, s = steps(clips=0)
+    base = s["scores"]
+    s["scores"] = lambda which: {**base(which), "clips": 8825}
+    assert tw.process({"id": "r1"}, remote, data_clips=lambda: 8841, **s) == "published" and calls["trained"]
+    calls, s = steps(clips=0)
+    s["scores"] = lambda which: {**base(which), "clips": 8825}
+    assert tw.process({"id": "r2"}, FakeRemote(), data_clips=lambda: 8825, **s) == "nothing_new"

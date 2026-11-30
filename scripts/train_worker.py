@@ -11,9 +11,10 @@ For each request it:
   1. brings in the videos admins approved (scripts/sync_contributions.py),
   2. keeps the repetitions the splitter didn't flag (an admin already watched the video)
      and adds them to the training data,
-  3. retrains: five models, about 30 minutes (src/retrain.py, as the local app's Retrain tab),
-  4. compares the new model with the live one on the held-out team member, and makes it live
-     only if it is at least as accurate (promote + scripts/publish_model.py),
+  3. retrains: five models, then the report's test (each team member held out in turn, 20 more
+     runs; src/retrain.py with loso=True), about 2 hours on the laptop,
+  4. compares the new model with the live one on that average, and makes it live only if it
+     is at least as accurate (promote + scripts/publish_model.py),
 reporting each step on the Admin page's Training tab.
 
 Settings (.env, see .env.example): SUPABASE_URL, SUPABASE_SECRET_KEY, the three CLOUDINARY_*
@@ -71,11 +72,15 @@ def make_remote(url: str, key: str):
             """A run left 'running' means this laptop stopped mid-training."""
             r = self.http.patch(f"{self.base}/training_runs", params={"status": "eq.running"},
                                 json={"status": "failed", "finished_at": now(),
-                                      "message": "The team laptop stopped during training. Please try again."},
+                                      "message": "Training stopped before it finished (the trainer or the team laptop restarted). Please try again."},
                                 timeout=30)
             r.raise_for_status()
 
     return Remote(url, key)
+
+
+def count_clips(landmarks_dir: Path = ROOT / "data" / "landmarks") -> int:
+    return sum(1 for _ in landmarks_dir.glob("*/*_kp.npy"))
 
 
 def keep_clean(upload_ids: List[str], approve=contrib.approve, reject=contrib.reject, load=contrib.load):
@@ -92,10 +97,26 @@ def keep_clean(upload_ids: List[str], approve=contrib.approve, reject=contrib.re
     return videos, clips
 
 
+LOSO_BASIS = "s01-s04"
+
+
+def measure(sc: dict):
+    """(accuracy, what it was measured on): the average with each team member held out in turn
+    (the report's method) when there is one, else the single held-out member."""
+    if sc.get("loso_top1") is not None:
+        return sc["loso_top1"], LOSO_BASIS
+    return sc.get("unseen_signer"), sc.get("test_signer")
+
+
 def process(run: dict, remote, *, sync: Callable[[], dict], keep: Callable[[List[str]], tuple],
             train: Callable[[], Iterator[str]], scores: Callable[[str], Optional[dict]],
-            promote: Callable[[], None], publish: Callable[[str], None], log=print) -> str:
-    """Carry out one claimed run; returns its final status."""
+            promote: Callable[[], None], publish: Callable[[str], None], log=print,
+            data_clips: Optional[Callable[[], int]] = None) -> str:
+    """
+    Carry out one claimed run; returns its final status. `data_clips` counts the clips in the
+    training data: when it differs from the live model's count, clips brought in by an earlier,
+    interrupted run are still waiting, so it trains even if this run added none.
+    """
     rid = run["id"]
     try:
         remote.update(rid, step="Bringing in the approved videos")
@@ -103,7 +124,8 @@ def process(run: dict, remote, *, sync: Callable[[], dict], keep: Callable[[List
         remote.update(rid, step="Keeping the clean repetitions")
         videos, clips = keep(synced.get("uploads", []))
         remote.update(rid, videos_added=videos, clips_added=clips)
-        if clips == 0:
+        live_clips = (scores("live") or {}).get("clips")
+        if clips == 0 and (data_clips is None or live_clips is None or data_clips() == live_clips):
             remote.update(rid, status="nothing_new", finished_at=now(), step=None,
                           message="No new approved videos with clean repetitions since the last training.")
             return "nothing_new"
@@ -120,15 +142,14 @@ def process(run: dict, remote, *, sync: Callable[[], dict], keep: Callable[[List
 
         remote.update(rid, step="Comparing with the live model")
         new, old = scores("candidate") or {}, scores("live") or {}
-        new_acc, old_acc = new.get("unseen_signer"), old.get("unseen_signer")
-        signer = new.get("test_signer")
-        remote.update(rid, test_signer=signer, new_accuracy=new_acc, old_accuracy=old_acc)
+        (new_acc, basis), (old_acc, old_basis) = measure(new), measure(old)
+        remote.update(rid, test_signer=basis, new_accuracy=new_acc, old_accuracy=old_acc)
         if new_acc is None:
-            raise RuntimeError("The new model has no score on the held-out team member.")
-        comparable = old_acc is not None and old.get("test_signer") == signer
+            raise RuntimeError("The new model has no score for a held-out team member.")
+        comparable = old_acc is not None and old_basis == basis
         if comparable and new_acc < old_acc:
             remote.update(rid, status="kept_old", finished_at=now(), step=None, message=(
-                "The new model recognised the held-out team member less well, so the current model stays live. "
+                "The new model recognised the held-out team members less well, so the current model stays live. "
                 "The new videos stay in the training data for next time."))
             return "kept_old"
 
@@ -138,7 +159,7 @@ def process(run: dict, remote, *, sync: Callable[[], dict], keep: Callable[[List
         publish(note)
         remote.update(rid, status="published", finished_at=now(), step=None, message=(
             "The recognition server restarts with the new model; it is live within a few minutes."
-            + ("" if comparable else " (The held-out team member changed, so the scores aren't directly comparable.)")))
+            + ("" if comparable else " (The two scores were measured differently, so they aren't directly comparable.)")))
         return "published"
     except Exception as e:                              # report it on the Admin page, then keep serving
         remote.update(rid, status="failed", finished_at=now(), step=None, message=str(e)[:300])
@@ -159,9 +180,10 @@ def real_steps(settings: dict):
     return dict(
         sync=lambda: sync_once(remote_for_sync, download),
         keep=keep_clean,
-        train=lambda: retrain.run(),
+        train=lambda: retrain.run(loso=True),
         scores=lambda which: retrain.scores(retrain.CANDIDATE_DIR if which == "candidate" else retrain.LIVE_DIR),
         promote=lambda: retrain.promote(),
+        data_clips=count_clips,
         publish=lambda note: publish_model(api, settings["ETHSL_MODEL_REPO"], retrain.LIVE_DIR / "best_model.h5",
                                            note, settings["ETHSL_SPACE"]),
     )

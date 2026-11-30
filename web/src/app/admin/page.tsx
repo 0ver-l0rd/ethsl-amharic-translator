@@ -240,6 +240,7 @@ type Health = {
   model?: {
     sha256?: string; published?: string; trained?: string; words?: number; clips?: number; models?: number;
     test_signer?: string; test_accuracy?: number; note?: string;
+    loso_top1?: number; loso_top3?: number; loso_per_signer?: Record<string, number>;
   };
   started?: string; sessions?: number; signs?: number;
 };
@@ -257,7 +258,12 @@ function Model() {
     ["“Not sure” below", `${Math.round(health.threshold * 1000) / 10}% confidence`],
     ["Trained", health.model?.trained ? `${health.model.trained} · ${health.model.words ?? "?"} words, ${health.model.clips ?? "?"} clips` : "—"],
     ["Published", health.model?.published ? formatDate(health.model.published) : "—"],
-    [`Right on a signer left out of training${health.model?.test_signer ? ` (${health.model.test_signer})` : ""}`, pct(health.model?.test_accuracy)],
+    ...(health.model?.loso_top1 != null
+      ? [["A new person: right first time / in the top three", `${pct(health.model.loso_top1)} / ${pct(health.model.loso_top3)}`] as [string, string],
+         ["Each team member, left out of training in turn", Object.entries(health.model.loso_per_signer || {})
+           .map(([s, v]) => `${s} ${pct(v)}`).join(" · ")] as [string, string]]
+      : [[`Right on a signer left out of training${health.model?.test_signer ? ` (${health.model.test_signer})` : ""}`,
+          pct(health.model?.test_accuracy)] as [string, string]]),
     ["Model file", health.model?.sha256 ? health.model.sha256.slice(0, 12) : "—"],
     ["Since the server started", health.started ? `${health.sessions ?? 0} sessions, ${health.signs ?? 0} signs recognised (since ${formatDate(health.started)})` : "—"],
   ] : [];
@@ -350,8 +356,9 @@ function Training() {
       <p className="text-sm text-ink-quiet">
         Training runs on the team&apos;s trainer on Hugging Face (or on the team laptop with{" "}
         <code>python scripts/train_worker.py</code>). It brings in the approved videos, keeps their clean repetitions,
-        trains five models (a few hours on Hugging Face, about 30 minutes on the laptop), and puts the new model live
-        only if it recognises the held-out team member at least as well as the current one.
+        trains five models, then tests the way the report does (each of the four team members left out in turn: 20 more
+        training runs), and puts the new model live only if that average is at least as good as the current
+        model&apos;s. About 13 hours on Hugging Face, about 2 hours on the laptop.
       </p>
       {data?.runs.length === 0 && <div className="card p-6 text-ink-soft">No training runs yet.</div>}
       <div className="flex flex-col gap-3">
@@ -367,7 +374,7 @@ function Training() {
               {(r.videos_added != null || r.new_accuracy != null) && (
                 <p className="text-sm text-ink-soft">
                   {r.videos_added != null && `${r.videos_added} new ${r.videos_added === 1 ? "video" : "videos"}, ${r.clips_added ?? 0} repetitions kept. `}
-                  {r.new_accuracy != null && `Held-out team member ${r.test_signer ?? ""}: new ${pct(r.new_accuracy)} vs current ${pct(r.old_accuracy)}.`}
+                  {r.new_accuracy != null && `${r.test_signer === "s01-s04" ? "A new person (team members left out in turn)" : `Held-out team member ${r.test_signer ?? ""}`}: new ${pct(r.new_accuracy)} vs current ${pct(r.old_accuracy)}.`}
                 </p>
               )}
               {r.message && <p className="text-sm text-ink-soft">{r.message}</p>}

@@ -6,7 +6,7 @@ Send the live model (models/finetuned/best_model.h5) to the hosted site after re
   python scripts/publish_model.py --note "Added 40 clips from website contributors"
 
 It uploads the model and a small model_info.json (when it was trained and published, its
-score on the held-out signer, a note) to the PRIVATE Hugging Face model repository, then
+accuracy with each team member held out in turn when loso.json is there, a note) to the PRIVATE Hugging Face model repository, then
 restarts the recognition server so it loads them. The admin page's Model tab shows that
 information. The repository must be private: the script refuses a public one.
 
@@ -46,6 +46,12 @@ def build_info(model: Path, note: str = "", results_dir: Path = LIVE) -> dict:
         acc = (r.get("signer_independent") or {}).get("accuracy") if isinstance(r, dict) else None
         if acc is not None:
             info["test_accuracy"] = round(float(acc), 4)
+    loso = results_dir / "loso.json"
+    if loso.exists():                       # each team member held out in turn: the report's figure
+        l = json.loads(loso.read_text(encoding="utf-8"))
+        info["loso_top1"] = round(l["mean"]["top1"], 4)
+        info["loso_top3"] = round(l["mean"]["top3"], 4)
+        info["loso_per_signer"] = {k: round(v["top1"], 4) for k, v in l["signers"].items()}
     if note:
         info["note"] = note
     return info

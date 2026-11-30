@@ -9,9 +9,10 @@ repository instead of on a laptop:
   1. pull the training data (scripts/training_data.py),
   2. bring in the approved videos and keep their clean repetitions, then push the new clips
      back to the repository at once, so they are kept even if training fails,
-  3. retrain (five models; a few hours on the Space's 2 CPUs),
-  4. publish the new model only if it recognises the held-out team member at least as well as
-     the live one (its score is in the model repository's model_info.json).
+  3. retrain (five models), then the report's test: each team member held out in turn
+     (20 more runs); roughly 13 hours on the Space's 2 CPUs,
+  4. publish the new model only if that average is at least as good as the live one's
+     (in the model repository's model_info.json).
 
 The web page shows only whether it is idle or working. Visiting it wakes the Space, and the
 website does that when an admin queues a run.
@@ -52,7 +53,8 @@ def live_scores(api, model_repo: str) -> dict:
         info = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:
         return {}
-    return {"unseen_signer": info.get("test_accuracy"), "test_signer": info.get("test_signer")}
+    return {"unseen_signer": info.get("test_accuracy"), "test_signer": info.get("test_signer"),
+            "loso_top1": info.get("loso_top1"), "clips": info.get("clips")}
 
 
 def cloud_steps(s: dict):
@@ -84,10 +86,11 @@ def cloud_steps(s: dict):
     return dict(
         sync=sync,
         keep=keep,
-        train=lambda: retrain.run(),
+        train=lambda: retrain.run(loso=True),
         scores=lambda which: (retrain.scores(retrain.CANDIDATE_DIR) if which == "candidate"
                               else live_scores(api, s["ETHSL_MODEL_REPO"])),
         promote=lambda: None,                                     # nothing local to switch here
+        data_clips=tw.count_clips,
         publish=lambda note: publish(api, s["ETHSL_MODEL_REPO"], retrain.CANDIDATE_DIR / "best_model.h5",
                                      note, s["ETHSL_SPACE"], results_dir=retrain.CANDIDATE_DIR),
     ), remote

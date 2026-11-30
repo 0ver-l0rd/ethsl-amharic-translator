@@ -86,3 +86,11 @@ def test_training_data_push_refuses_a_public_repository_and_never_sends_emails(t
     assert list(filter_repo_objects(files, allow_patterns=td.PATTERNS, ignore_patterns=td.IGNORE)) == [
         "data/landmarks/selam/s01_seq_001_kp.npy", "data/contributions/signers.json",
         "data/contributions/uploads/u/upload.json"]
+
+
+def test_info_carries_the_team_average_when_there_is_one(live):
+    (live / "loso.json").write_text(json.dumps({"mean": {"top1": 0.80451, "top3": 0.93607},
+                                                "signers": {"s01": {"top1": 0.905}, "s04": {"top1": 0.6754}}}))
+    info = pm.build_info(live / "best_model.h5", "", live)
+    assert info["loso_top1"] == 0.8045 and info["loso_top3"] == 0.9361
+    assert info["loso_per_signer"] == {"s01": 0.905, "s04": 0.6754}

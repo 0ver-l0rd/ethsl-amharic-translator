@@ -17,6 +17,6 @@ COPY --chown=user . .
 USER user
 
 # One CPU thread per model: the Space has 2 CPUs, more than os.cpu_count() would suggest
-ENV PYTHONUNBUFFERED=1 TF_CPP_MIN_LOG_LEVEL=2 MPLBACKEND=Agg ETHSL_TRAIN_THREADS=1 PORT=7860
+ENV PYTHONUNBUFFERED=1 TF_CPP_MIN_LOG_LEVEL=2 MPLBACKEND=Agg ETHSL_TRAIN_THREADS=1 ETHSL_LOSO_PARALLEL=2 PORT=7860
 EXPOSE 7860
 CMD ["sh", "-c", "uvicorn trainer.main:app --host 0.0.0.0 --port ${PORT}"]

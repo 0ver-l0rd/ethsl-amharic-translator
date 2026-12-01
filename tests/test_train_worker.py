@@ -26,7 +26,7 @@ class FakeRemote:
         self.fields.update(fields)
 
 
-def steps(new=0.70, old=0.68, new_signer="s04", old_signer="s04", clips=8, train_error=None):
+def steps(new=0.70, old=0.68, old_has_average=True, clips=8, train_error=None):
     calls = {"promote": 0, "publish": [], "trained": False}
 
     def train():
@@ -37,8 +37,11 @@ def steps(new=0.70, old=0.68, new_signer="s04", old_signer="s04", clips=8, train
         yield "epoch 1"
 
     def scores(which):
-        return ({"unseen_signer": new, "test_signer": new_signer} if which == "candidate"
-                else {"unseen_signer": old, "test_signer": old_signer})
+        # The team average (each member held out in turn) is what counts; s04 alone is a decoy.
+        if which == "candidate":
+            return {"loso_top1": new, "unseen_signer": 0.99, "test_signer": "s04"}
+        return {"loso_top1": old, "unseen_signer": 0.10, "test_signer": "s04"} if old_has_average \
+            else {"unseen_signer": old, "test_signer": "s04"}
 
     return calls, dict(
         sync=lambda: {"uploads": ["u1"]},
@@ -62,7 +65,7 @@ def test_a_better_model_goes_live():
     status, fields, calls = run(new=0.70, old=0.68)
     assert status == "published" == fields["status"] and fields["finished_at"]
     assert calls["promote"] == 1 and calls["publish"] == ["Trained from the Admin page: 1 new video(s), 8 repetitions"]
-    assert fields["new_accuracy"] == 0.70 and fields["old_accuracy"] == 0.68 and fields["test_signer"] == "s04"
+    assert fields["new_accuracy"] == 0.70 and fields["old_accuracy"] == 0.68 and fields["test_signer"] == "s01-s04"
     assert fields["videos_added"] == 1 and fields["clips_added"] == 8
 
 
@@ -81,8 +84,8 @@ def test_nothing_new_skips_training():
     assert status == "nothing_new" and not calls["trained"] and calls["promote"] == 0
 
 
-def test_a_different_held_out_signer_is_said_to_be_not_comparable():
-    status, fields, _ = run(new=0.50, old=0.68, new_signer="g07")
+def test_a_live_model_without_the_team_average_is_said_to_be_not_comparable():
+    status, fields, _ = run(new=0.50, old=0.68, old_has_average=False)
     assert status == "published" and "aren't directly comparable" in fields["message"]
 
 
@@ -109,9 +112,31 @@ def test_the_team_average_decides_when_both_models_have_it():
     assert remote.fields["test_signer"] == "s01-s04" and remote.fields["new_accuracy"] == 0.79
 
 
-def test_measure_prefers_the_team_average():
+def test_only_the_team_average_counts():
     assert tw.measure({"loso_top1": 0.8, "unseen_signer": 0.7, "test_signer": "s04"}) == (0.8, "s01-s04")
-    assert tw.measure({"unseen_signer": 0.7, "test_signer": "s04"}) == (0.7, "s04")
+    assert tw.measure({"unseen_signer": 0.7, "test_signer": "s04"}) == (None, None)
+
+
+def test_a_new_model_without_the_team_average_fails():
+    remote = FakeRemote()
+    calls, s = steps()
+    s["scores"] = lambda which: {"unseen_signer": 0.99, "test_signer": "s04"} if which == "candidate" else {"loso_top1": 0.8}
+    assert tw.process({"id": "r1"}, remote, **s) == "failed" and calls["promote"] == 0
+    assert "team-average" in remote.fields["message"]
+
+
+def test_a_dropped_progress_report_does_not_end_the_run():
+    """30 November 2026: an idle connection was closed during a 5-hour stage, and the next
+    progress note ended a 9-hour run. Progress notes are now best-effort."""
+    class Flaky(FakeRemote):
+        def update(self, run_id, **fields):
+            if "step" in fields and fields["step"] and fields["step"].startswith("Testing"):
+                raise ConnectionError("Remote end closed connection without response")
+            super().update(run_id, **fields)
+    calls, s = steps()
+    s["train"] = lambda: iter([">>> Testing on each team member in turn: 2 of 20 runs done"])
+    remote = Flaky()
+    assert tw.process({"id": "r1"}, remote, **s) == "published"
 
 
 def test_clips_left_by_an_interrupted_run_still_get_trained():

@@ -102,10 +102,10 @@ LOSO_BASIS = "s01-s04"
 
 def measure(sc: dict):
     """(accuracy, what it was measured on): the average with each team member held out in turn
-    (the report's method) when there is one, else the single held-out member."""
+    (the report's method). A single held-out member never decides: (None, None) without the average."""
     if sc.get("loso_top1") is not None:
         return sc["loso_top1"], LOSO_BASIS
-    return sc.get("unseen_signer"), sc.get("test_signer")
+    return None, None
 
 
 def process(run: dict, remote, *, sync: Callable[[], dict], keep: Callable[[List[str]], tuple],
@@ -135,9 +135,12 @@ def process(run: dict, remote, *, sync: Callable[[], dict], keep: Callable[[List
         for line in train():
             log(line)
             if time.time() - last > STEP_EVERY:            # still alive, and the latest stage
-                if line.startswith(">>>"):
-                    remote.update(rid, step=line.lstrip("> ").strip()[:200])
-                getattr(remote, "heartbeat", lambda: None)()
+                try:
+                    if line.startswith(">>>"):
+                        remote.update(rid, step=line.lstrip("> ").strip()[:200])
+                    getattr(remote, "heartbeat", lambda: None)()
+                except Exception as e:                     # a progress note is not worth hours of training
+                    log(f"(could not report progress: {e})")
                 last = time.time()
 
         remote.update(rid, step="Comparing with the live model")
@@ -145,7 +148,7 @@ def process(run: dict, remote, *, sync: Callable[[], dict], keep: Callable[[List
         (new_acc, basis), (old_acc, old_basis) = measure(new), measure(old)
         remote.update(rid, test_signer=basis, new_accuracy=new_acc, old_accuracy=old_acc)
         if new_acc is None:
-            raise RuntimeError("The new model has no score for a held-out team member.")
+            raise RuntimeError("The new model has no team-average score (each team member held out in turn).")
         comparable = old_acc is not None and old_basis == basis
         if comparable and new_acc < old_acc:
             remote.update(rid, status="kept_old", finished_at=now(), step=None, message=(

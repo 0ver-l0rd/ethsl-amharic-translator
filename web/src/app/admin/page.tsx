@@ -258,10 +258,8 @@ function Model() {
     ["“Not sure” below", `${Math.round(health.threshold * 1000) / 10}% confidence`],
     ["Trained", health.model?.trained ? `${health.model.trained} · ${health.model.words ?? "?"} words, ${health.model.clips ?? "?"} clips` : "—"],
     ["Published", health.model?.published ? formatDate(health.model.published) : "—"],
-    ...(health.model?.loso_top1 != null
-      ? [["A new person: right first time / in the top three", `${pct(health.model.loso_top1)} / ${pct(health.model.loso_top3)}`] as [string, string]]
-      : [[`Right on a signer left out of training${health.model?.test_signer ? ` (${health.model.test_signer})` : ""}`,
-          pct(health.model?.test_accuracy)] as [string, string]]),
+    // The team average (each member held out in turn), never one held-out member alone.
+    ["A new person: right first time / in the top three", `${pct(health.model?.loso_top1)} / ${pct(health.model?.loso_top3)}`],
     ["Model file", health.model?.sha256 ? health.model.sha256.slice(0, 12) : "—"],
     ["Since the server started", health.started ? `${health.sessions ?? 0} sessions, ${health.signs ?? 0} signs recognised (since ${formatDate(health.started)})` : "—"],
   ] : [];

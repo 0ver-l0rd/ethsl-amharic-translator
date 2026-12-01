@@ -21,7 +21,7 @@ import os
 import subprocess
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Optional
 
@@ -123,6 +123,9 @@ def team_present(signer_ids: Path = ROOT / "data" / "processed" / "signer_ids.np
     return [s for s in TEAM if s in present]
 
 
+STILL_RUNNING_EVERY = 300   # s
+
+
 def run_all(out_dir: Path, signers: Optional[List[str]] = None, seeds=SEEDS, parallel: Optional[int] = None,
             threads: Optional[int] = None) -> Iterator[str]:
     """All held-out runs, `parallel` at a time, as separate processes; yields progress lines,
@@ -147,12 +150,19 @@ def run_all(out_dir: Path, signers: Optional[List[str]] = None, seeds=SEEDS, par
             raise RuntimeError(f"Held-out run {s} seed {k} failed (exit {code}); see {log.name}")
         return job
 
-    done = 0
+    done, started = 0, time.time()
     with ThreadPoolExecutor(max_workers=parallel) as pool:
-        for fut in as_completed([pool.submit(one, j) for j in jobs]):
-            s, k = fut.result()
-            done += 1
-            yield f">>> Testing on each team member in turn: {done} of {len(jobs)} runs done (last: {s}, seed {k})"
+        pending = {pool.submit(one, j) for j in jobs}
+        while pending:
+            # A run can take hours: say so every few minutes, so whoever reads this (the trainer, which
+            # also keeps its connection and heartbeat alive with it) knows it is still going.
+            finished, pending = wait(pending, timeout=STILL_RUNNING_EVERY, return_when=FIRST_COMPLETED)
+            for fut in finished:
+                s, k = fut.result()
+                done += 1
+                yield f">>> Testing on each team member in turn: {done} of {len(jobs)} runs done (last: {s}, seed {k})"
+            if not finished:
+                yield f"    still training: {done} of {len(jobs)} runs done, {(time.time() - started) / 60:.0f} min so far"
     result = summarize(out_dir, signers, seeds)
     yield (f">>> A new person (average of {', '.join(signers)}): {result['mean']['top1']:.1%} right, "
            f"{result['mean']['top3']:.1%} in the top three")

@@ -49,8 +49,16 @@ class Supabase:
 
     def __init__(self, url: str, key: str):
         import requests
+        from requests.adapters import HTTPAdapter
+        from urllib3.util.retry import Retry
         self.base = url.rstrip("/") + "/rest/v1"
         self.http = requests.Session()
+        # A connection left idle for hours (a long training stage) can be closed by the other end; retry
+        # such failures and brief server errors. Every call here is safe to repeat.
+        retry = Retry(total=5, connect=5, read=5, status=5, backoff_factor=2, allowed_methods=None,
+                      status_forcelist=(429, 500, 502, 503, 504), raise_on_status=False)
+        self.http.mount("https://", HTTPAdapter(max_retries=retry))
+        self.http.mount("http://", HTTPAdapter(max_retries=retry))
         self.http.headers.update({"apikey": key})
         if key.count(".") == 2:                       # a legacy service_role JWT also goes here
             self.http.headers["Authorization"] = f"Bearer {key}"

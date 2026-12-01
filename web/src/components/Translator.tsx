@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw, Trash2, Volume2, VolumeX, Loader2, CameraOff, WifiOff } from "lucide-react";
-import { createHolistic, drawResults, packFrame, toFeatures, type HolisticResults } from "@/lib/holistic";
+import { createHolistic, packFrame, toFeatures, type HolisticResults } from "@/lib/holistic";
+import { openCamera } from "@/lib/camera";
 import { translateSocketUrl } from "@/lib/config";
 import { useI18n, type Messages } from "@/lib/i18n";
 
@@ -18,7 +19,7 @@ type ServerState = {
   history: string[];
 };
 
-type Phase = "starting" | "camera-error" | "tracker-error" | "connecting" | "live" | "offline" | "signed-out";
+type Phase = "starting" | "tracking" | "camera-error" | "tracker-error" | "connecting" | "live" | "offline" | "signed-out";
 
 const STATUS: Record<ServerState["status"], { key: "noBody" | "ready" | "signing" | "recognising"; tone: string }> = {
   no_body: { key: "noBody", tone: "bg-[#6B7584]" },
@@ -27,18 +28,35 @@ const STATUS: Record<ServerState["status"], { key: "noBody" | "ready" | "signing
   recognising: { key: "recognising", tone: "bg-gold text-night" },
 };
 
+/**
+ * Gives up when a download makes no progress for `ms` (a dropped connection). A slow phone keeps going
+ * for as long as bytes keep arriving: the first visit downloads about 16 MB. Once the download is done,
+ * starting the tracker can take a minute on a phone, so the watch stops there.
+ */
+function unlessStalled<T>(start: (progress: (done: boolean) => void) => Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => reject(new Error("stalled")), ms);
+    const progress = (done: boolean) => {
+      clearTimeout(timer);
+      timer = done ? undefined : setTimeout(() => reject(new Error("stalled")), ms);
+    };
+    start(progress).then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 const EMPTY: ServerState = { status: "no_body", message: "", guesses: [], label: "", amharic: "", english: "",
   confidence: 0, phrase: null, history: [] };
 
 export function Translator({ token }: { token: string | null }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const speechRef = useRef(true);
   const [phase, setPhase] = useState<Phase>("starting");
   const [view, setView] = useState<ServerState>(EMPTY);
   const [speech, setSpeech] = useState(true);
   const [waking, setWaking] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [download, setDownload] = useState<number | null>(null);
   const { t } = useI18n();
 
   const send = useCallback((msg: object) => {
@@ -78,14 +96,8 @@ export function Translator({ token }: { token: string | null }) {
       };
     };
 
+    // The video element shows the camera itself; the tracker only reads its frames.
     const onResults = (r: HolisticResults) => {
-      const c = canvasRef.current;
-      const ctx = c?.getContext("2d");
-      if (c && ctx) {
-        const v = videoRef.current!;
-        if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
-        drawResults(ctx, r);
-      }
       const ws = wsRef.current;
       if (ws?.readyState === WebSocket.OPEN && ws.bufferedAmount < 64 * 1024)
         ws.send(packFrame(performance.now() / 1000, toFeatures(r)));
@@ -93,17 +105,24 @@ export function Translator({ token }: { token: string | null }) {
 
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-        const v = videoRef.current!;
-        v.srcObject = stream;
-        await v.play();
-      } catch {
-        if (running) setPhase("camera-error");
+        stream = await openCamera();
+      } catch (e) {
+        if (running) { setCameraError(e instanceof DOMException ? e.name : "Error"); setPhase("camera-error"); }
         return;
       }
+      if (!running) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const v = videoRef.current!;
+      v.srcObject = stream;
+      // autoPlay starts it too; some browsers reject this promise even though the video plays.
+      v.play().catch(() => {});
+      setPhase("tracking");
       try {
-        holistic = await createHolistic(onResults);
+        holistic = await unlessStalled((progress) => createHolistic(onResults, {
+          onProgress: (loaded, total) => {
+            progress(loaded >= total);
+            if (running) setDownload(loaded >= total ? 100 : Math.min(99, Math.floor((100 * loaded) / total)));
+          },
+        }), 90_000);
       } catch {
         if (running) setPhase("tracker-error");
         return;
@@ -111,7 +130,6 @@ export function Translator({ token }: { token: string | null }) {
       if (!running) return;
       setPhase("connecting");
       connect();
-      const v = videoRef.current!;
       while (running) {
         if (v.readyState >= 2) await holistic.send({ image: v });
         await new Promise((r) => requestAnimationFrame(() => r(null)));
@@ -141,12 +159,15 @@ export function Translator({ token }: { token: string | null }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-      <div className="card relative self-start overflow-hidden bg-night">
-        <video ref={videoRef} playsInline muted className="hidden" />
-        <canvas ref={canvasRef} className="aspect-video w-full object-contain" aria-label={t.translate.canvas} />
+      <div className="card relative aspect-video self-start overflow-hidden bg-night portrait:aspect-auto portrait:h-[50svh]">
+        {/* Mirrored, as the tracker sees it (selfieMode). 16:9, or half the screen on an upright phone; the
+            picture is cropped to fill the box, aimed above centre to keep the face in view. Only the view is
+            cropped: the tracker still reads the whole picture. */}
+        <video ref={videoRef} autoPlay playsInline muted aria-label={t.translate.canvas}
+          className="h-full w-full -scale-x-100 object-cover object-[50%_30%]" />
         {phase !== "live" && (
-          <div className="absolute inset-0 grid place-items-center bg-night/80 p-6 text-center text-snow">
-            <Overlay phase={phase} waking={waking} t={t} />
+          <div className={`absolute inset-0 grid place-items-center p-6 text-center text-snow ${phase === "starting" || phase.endsWith("error") ? "bg-night/85" : "bg-night/60"}`}>
+            <Overlay phase={phase} waking={waking} cameraError={cameraError} download={download} t={t} />
           </div>
         )}
       </div>
@@ -202,12 +223,21 @@ export function Translator({ token }: { token: string | null }) {
   );
 }
 
-function Overlay({ phase, waking, t }: { phase: Phase; waking: boolean; t: Messages }) {
+function Overlay({ phase, waking, cameraError, download, t }:
+  { phase: Phase; waking: boolean; cameraError: string; download: number | null; t: Messages }) {
   const x = t.translate;
-  if (phase === "camera-error") return <Msg icon={<CameraOff />} title={x.cameraTitle} text={x.cameraText} />;
+  if (phase === "camera-error") {
+    const text = cameraError === "NotAllowedError" || cameraError === "SecurityError" ? x.cameraDenied
+      : cameraError === "NotReadableError" || cameraError === "AbortError" ? x.cameraBusy : x.cameraText;
+    // The error name helps the team tell what went wrong from a screenshot.
+    return <Msg icon={<CameraOff />} title={x.cameraTitle} text={`${text} (${cameraError})`} />;
+  }
   if (phase === "tracker-error") return <Msg icon={<WifiOff />} title={x.trackerTitle} text={x.trackerText} />;
   if (phase === "signed-out") return <Msg icon={<WifiOff />} title={x.signedOutTitle} text={x.signedOutText} />;
   if (phase === "offline") return <Msg icon={<WifiOff />} title={x.offlineTitle} text={x.offlineText} />;
+  if (phase === "tracking")
+    return <Msg icon={<Loader2 className="animate-spin" />} title={x.tracking}
+      text={download === null ? x.fewSeconds : download === 100 ? x.preparing : x.downloading(download)} />;
   return (
     <Msg icon={<Loader2 className="animate-spin" />} title={phase === "starting" ? x.starting : x.connecting}
       text={waking ? x.waking : x.fewSeconds} />

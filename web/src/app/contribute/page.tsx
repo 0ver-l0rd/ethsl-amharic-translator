@@ -6,6 +6,7 @@ import { CheckCircle2, Circle, FileVideo, Square, Upload as UploadIcon, Video } 
 import { useAuth } from "@/components/AuthProvider";
 import { SignInGate } from "@/components/SignInGate";
 import { MAX_BYTES, MAX_SECONDS, api, type Word } from "@/lib/api";
+import { openCamera, useVideoShape } from "@/lib/camera";
 import { RECOGNITION_URL } from "@/lib/config";
 import { useI18n } from "@/lib/i18n";
 
@@ -184,6 +185,8 @@ function VideoPicker({ video, onVideo, disabled }: { video: File | null; onVideo
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const live = useRef<HTMLVideoElement>(null);
+  const liveShape = useVideoShape();
+  const playShape = useVideoShape();
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -222,7 +225,7 @@ function VideoPicker({ video, onVideo, disabled }: { video: File | null; onVideo
   async function startRecording() {
     setError(null);
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+      const s = await openCamera();
       stream.current = s;
       const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
       const rec = new MediaRecorder(s, type ? { mimeType: type, videoBitsPerSecond: 2_500_000 } : undefined);
@@ -252,15 +255,15 @@ function VideoPicker({ video, onVideo, disabled }: { video: File | null; onVideo
   return (
     <div className="mt-4 flex flex-col gap-3">
       {recording && (
-        <div className="relative overflow-hidden rounded-xl bg-night">
-          <video ref={live} muted playsInline className="aspect-video w-full -scale-x-100 object-cover" />
+        <div className="relative mx-auto overflow-hidden rounded-xl bg-night" style={liveShape.style}>
+          <video ref={live} muted playsInline {...liveShape.events} className="h-full w-full -scale-x-100 object-cover" />
           <span className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-red-600 px-3 py-1 text-sm font-semibold text-white">
             <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
           </span>
         </div>
       )}
       {!recording && previewUrl && (
-        <video src={previewUrl} controls playsInline className="aspect-video w-full rounded-xl bg-night" />
+        <video src={previewUrl} controls playsInline {...playShape.events} style={playShape.style} className="mx-auto rounded-xl bg-night" />
       )}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap gap-3">

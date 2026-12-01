@@ -12,6 +12,7 @@ model in a PRIVATE model repository that only the Space can read.
      Add SUPABASE_URL (variable) and, once the website is live, ALLOWED_ORIGINS
      (variable, e.g. https://ethsl.vercel.app).
 
+--code-only uploads just the server code (the live model and its model_info.json stay as they are);
 --model-only uploads just a new best_model.h5 (after retraining) and restarts
 the Space (scripts/publish_model.py does the same and takes a --note); --dry-run builds the folder in build/space/ without uploading.
 The Gonfa et al. data and the AAU clips are never uploaded: only the trained model, privately.
@@ -63,6 +64,7 @@ def main():
     ap.add_argument("--model-repo", help="<user>/<private model repo>")
     ap.add_argument("--model", default=str(ROOT / "models" / "finetuned" / "best_model.h5"))
     ap.add_argument("--model-only", action="store_true", help="upload a new model and restart the Space")
+    ap.add_argument("--code-only", action="store_true", help="upload the server code only; leave the live model alone")
     ap.add_argument("--dry-run", action="store_true", help="only build build/space/")
     args = ap.parse_args()
 
@@ -76,9 +78,10 @@ def main():
     api = HfApi()
     print(f"Logged in as {api.whoami()['name']}")
 
-    from publish_model import publish            # model + model_info.json, private repo only
-    publish(api, args.model_repo, Path(args.model))
-    print(f"Model uploaded to the private repo {args.model_repo}")
+    if not args.code_only:
+        from publish_model import publish        # model + model_info.json, private repo only
+        publish(api, args.model_repo, Path(args.model))
+        print(f"Model uploaded to the private repo {args.model_repo}")
 
     if not args.model_only:
         api.create_repo(args.space, repo_type="space", space_sdk="docker", exist_ok=True)

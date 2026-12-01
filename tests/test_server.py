@@ -151,3 +151,30 @@ def test_model_info_reads_the_published_file_and_fingerprints_the_model(tmp_path
     (tmp_path / "model_info.json").write_text(json.dumps({"published": "2026-11-28T10:00:00+00:00", "note": "x"}))
     info = model_info(model)
     assert info["note"] == "x" and info["published"].startswith("2026-11-28")
+
+
+def test_previous_model_is_the_newest_earlier_one_with_another_fingerprint(tmp_path, monkeypatch):
+    """Every publish is a commit with its model_info.json; the Admin page compares with the one before."""
+    import huggingface_hub
+    from types import SimpleNamespace
+    from server.main import previous_model_info
+    infos = {"c3": {"sha256": "new", "loso_top1": 0.82},         # the live model
+             "c2": {"sha256": "old", "loso_top1": 0.8045},       # the one it replaced
+             "c1": {"sha256": "older", "loso_top1": 0.79}}
+    files = {}
+    for cid, info in infos.items():
+        files[cid] = tmp_path / f"{cid}.json"
+        files[cid].write_text(json.dumps(info))
+
+    class Api:
+        def __init__(self, token=None): pass
+        def list_repo_commits(self, repo):
+            return [SimpleNamespace(commit_id=c) for c in ("c3", "c2", "c1")]
+
+    monkeypatch.setattr(huggingface_hub, "HfApi", Api)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", lambda repo, name, revision, token: str(files[revision]))
+    monkeypatch.setenv("MODEL_REPO", "team/model")
+    assert previous_model_info("new") == {"sha256": "old", "loso_top1": 0.8045}
+    assert previous_model_info("only") == {"sha256": "new", "loso_top1": 0.82}   # nothing replaced yet: newest other
+    monkeypatch.delenv("MODEL_REPO")
+    assert previous_model_info("new") is None

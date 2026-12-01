@@ -235,15 +235,67 @@ function Users() {
   );
 }
 
+type ModelInfo = {
+  sha256?: string; published?: string; trained?: string; words?: number; clips?: number; models?: number;
+  test_signer?: string; test_accuracy?: number; note?: string;
+  loso_top1?: number; loso_top3?: number; loso_per_signer?: Record<string, number>;
+};
+
 type Health = {
   ok: boolean; model_loaded: boolean; members: number; mirror: boolean; threshold: number;
-  model?: {
-    sha256?: string; published?: string; trained?: string; words?: number; clips?: number; models?: number;
-    test_signer?: string; test_accuracy?: number; note?: string;
-    loso_top1?: number; loso_top3?: number; loso_per_signer?: Record<string, number>;
-  };
+  model?: ModelInfo;
+  /** The model that was live before this one (from the model repo's history); absent until one is replaced. */
+  previous?: ModelInfo | null;
   started?: string; sessions?: number; signs?: number;
 };
+
+/** Previous and current model side by side, with the change; shown after every model switch. */
+function Comparison({ previous, current }: { previous: ModelInfo; current: ModelInfo }) {
+  const pct = (x?: number) => (x == null ? "—" : `${(x * 100).toFixed(1)}%`);
+  const points = (a?: number, b?: number) => {
+    if (a == null || b == null) return "—";
+    const d = Math.round((b - a) * 1000) / 10;
+    return `${d > 0 ? "+" : ""}${d.toFixed(1)} points`;
+  };
+  const count = (a?: number, b?: number) => (a == null || b == null ? "—" : `${b - a > 0 ? "+" : ""}${b - a}`);
+  const rows: [string, string, string, string][] = [
+    ["A new person: right first time", pct(previous.loso_top1), pct(current.loso_top1), points(previous.loso_top1, current.loso_top1)],
+    ["A new person: in the top three", pct(previous.loso_top3), pct(current.loso_top3), points(previous.loso_top3, current.loso_top3)],
+    ["Words", String(previous.words ?? "—"), String(current.words ?? "—"), count(previous.words, current.words)],
+    ["Training clips", String(previous.clips ?? "—"), String(current.clips ?? "—"), count(previous.clips, current.clips)],
+    ["Trained", previous.trained ?? "—", current.trained ?? "—", ""],
+    ["Published", previous.published ? formatDate(previous.published) : "—", current.published ? formatDate(current.published) : "—", ""],
+  ];
+  return (
+    <div className="card overflow-x-auto">
+      <h3 className="px-3 pt-3 font-display text-lg font-semibold">Compared with the previous model</h3>
+      <table className="mt-2 w-full min-w-[32rem] text-left text-sm">
+        <thead>
+          <tr className="border-b border-paper-line text-ink-soft">
+            <th className="p-3 font-medium" />
+            <th className="p-3 font-medium">Previous</th>
+            <th className="p-3 font-medium">Now</th>
+            <th className="p-3 font-medium">Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([k, a, b, d]) => (
+            <tr key={k} className="border-b border-paper-line last:border-0">
+              <th className="p-3 font-medium text-ink-soft">{k}</th><td className="p-3">{a}</td><td className="p-3">{b}</td>
+              <td className="p-3 font-semibold">{d}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {(previous.note || current.note) && (
+        <dl className="border-t border-paper-line p-3 text-sm">
+          {current.note && <div><dt className="inline font-medium text-ink-soft">What changed: </dt><dd className="inline">{current.note}</dd></div>}
+          {previous.note && <div className="mt-1"><dt className="inline font-medium text-ink-soft">Previous model: </dt><dd className="inline">{previous.note}</dd></div>}
+        </dl>
+      )}
+    </div>
+  );
+}
 
 function Model() {
   const [health, setHealth] = useState<Health | null>(null);
@@ -278,7 +330,8 @@ function Model() {
           </table>
         </div>
       )}
-      {health?.model?.note && <p className="text-sm text-ink-soft">{health.model.note}</p>}
+      {health?.previous && health.model ? <Comparison previous={health.previous} current={health.model} />
+        : health?.model?.note && <p className="text-sm text-ink-soft">{health.model.note}</p>}
       <p className="text-sm text-ink-quiet">
         After retraining on a team laptop, publish the new model with <code>python scripts/publish_model.py</code>. The
         server restarts and loads it within a few minutes.

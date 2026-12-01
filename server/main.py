@@ -113,6 +113,29 @@ def model_info(path: Path) -> dict:
     return info
 
 
+def previous_model_info(current_sha: str, limit: int = 20) -> Optional[dict]:
+    """The model that was live before this one, from the model repo's history (each publish is a
+    commit with its model_info.json): the newest earlier info whose fingerprint differs. None
+    when there is no repo or no earlier model, so the Admin page shows no comparison."""
+    repo = os.environ.get("MODEL_REPO")
+    if not repo or not current_sha:
+        return None
+    token = os.environ.get("HF_TOKEN", "").strip() or None
+    try:
+        from huggingface_hub import HfApi, hf_hub_download
+        for commit in HfApi(token=token).list_repo_commits(repo)[:limit]:
+            try:
+                got = hf_hub_download(repo, "model_info.json", revision=commit.commit_id, token=token)
+                info = json.loads(Path(got).read_text(encoding="utf-8"))
+            except Exception:                           # a commit without model_info.json
+                continue
+            if info.get("sha256") and info["sha256"] != current_sha:
+                return info
+    except Exception as e:                              # a comparison is not worth failing over
+        print(f"Could not look up the previous model: {e}", flush=True)
+    return None
+
+
 def state_of(session: LiveSession, vocab: Vocabulary) -> dict:
     """What the page shows, as plain JSON."""
     phrase: Optional[Phrase] = session.phrase
@@ -143,7 +166,7 @@ def create_app(engine=None, tts=None) -> FastAPI:
     """The server; tests pass a fake engine and speech."""
     vocab = Vocabulary(str(VOCAB_PATH))
     phrases = phrases_for(vocab)
-    state = {"engine": SharedEngine(engine) if engine is not None else None, "tts": tts, "model": {},
+    state = {"engine": SharedEngine(engine) if engine is not None else None, "tts": tts, "model": {}, "previous": None,
              "started": datetime.now(timezone.utc).isoformat(timespec="seconds"), "sessions": 0, "signs": 0}
 
     origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
@@ -153,6 +176,7 @@ def create_app(engine=None, tts=None) -> FastAPI:
             from app.inference_engine import InferenceEngine
             state["engine"] = SharedEngine(InferenceEngine(str(path), vocab))
             state["model"] = model_info(path)
+            state["previous"] = previous_model_info(state["model"].get("sha256", ""))
         return state["engine"]
 
     def get_tts():
@@ -180,7 +204,7 @@ def create_app(engine=None, tts=None) -> FastAPI:
                 "members": getattr(e.engine, "members", None) if e else None,
                 "mirror": getattr(e.engine, "mirror", None) if e else None,
                 "threshold": e.threshold if e else None,
-                "model": state["model"], "started": state["started"],
+                "model": state["model"], "previous": state["previous"], "started": state["started"],
                 "sessions": state["sessions"], "signs": state["signs"]}
 
     @api.get("/vocabulary")

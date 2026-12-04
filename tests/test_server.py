@@ -103,7 +103,7 @@ def test_unsure_sign_names_three_guesses(tmp_path, monkeypatch):
 
 def test_vocabulary_lists_words_and_phrases(client):
     v = client.get("/vocabulary").json()
-    assert len(v["words"]) == 75 and len(v["phrases"]) == 26
+    assert len(v["words"]) == 75 and len(v["phrases"]) == 21     # after the AAU review (December 2026)
     assert {"amharic": "ሰላም", "label": "selam"}.items() <= v["words"][[w["label"] for w in v["words"]].index("selam")].items()
 
 
